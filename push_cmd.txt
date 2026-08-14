@@ -1,0 +1,3 @@
+cd /Users/majesty/Documents/projects/buyTree
+
+git subtree push --prefix=frontend public main
