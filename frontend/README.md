@@ -1,16 +1,91 @@
-# React + Vite
+# BuyTree
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+White-label e-commerce infrastructure for sellers in Nigeria. BuyTree gives each seller their own branded storefront — their logo, their colors, their link — powered entirely by BuyTree behind the scenes.
 
-Currently, two official plugins are available:
+This is not a marketplace. There is no public product feed or central discovery page. Each seller gets an independent store at a custom link (e.g. `buytree.ng/store/shopname`) that they share directly with their own customers. BuyTree is the invisible infrastructure: payments, order management, analytics, and dispute resolution.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+Think Shopify, not Amazon.
 
-## React Compiler
+## What Sellers Get
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- A branded storefront (custom logo, background color, shop name)
+- A dedicated store link matching their brand name
+- Product and inventory management
+- Order tracking and fulfillment tools
+- Paystack-powered payments with automatic payout (T+1 after delivery)
+- Analytics and revenue tracking
+- Dispute resolution with buyer protection
 
-## Expanding the ESLint configuration
+## What Buyers Experience
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+- A seller-branded shopping experience — BuyTree branding is minimal/invisible
+- Cart, checkout, and payment via Paystack
+- Order tracking: Paid → Ready for Pickup → In Transit → Delivered
+- 48-hour dispute window after delivery confirmation
+- Minimum order value: ₦4,000
+
+## Platform Rules
+
+- BuyTree takes a 5% fee on every transaction
+- Sellers must be approved by a BuyTree admin before going live
+- Sellers are paid out T+1 after the buyer confirms delivery
+
+## Screenshots
+
+### Homepage
+![Homepage](Buytree/HomePage.png)
+
+### User Experience
+
+#### Product Details
+![Product Specifications](Buytree/user-productSpecs.png)
+
+#### Checkout Process
+![Checkout](Buytree/user-checkout.png)
+![Delivery Details](Buytree/user-deliveryDetails.png)
+![Payment Confirmation](Buytree/user-paid.png)
+
+#### Order Tracking
+![User Orders](Buytree/user-orders.png)
+
+### Seller Dashboard
+
+#### Dashboard Overview
+![Seller Dashboard](Buytree/Seller-dashboard.png)
+
+#### Order Management
+![Seller Orders](Buytree/seller-orders.png)
+
+### Analytics
+
+#### Analytics Overview
+![Analytics Dashboard](Buytree/Analytics.png)
+
+#### Revenue Tracking
+![Revenue Analytics](Buytree/Analytics-revenue.png)
+
+#### Top Products
+![Top Products](Buytree/Analytics-topProducts.png)
+
+#### Recent Orders
+![Recent Orders](Buytree/analytics-recentOrders.png)
+
+## Documentation
+
+- [Technical Documentation](documentation/TechicalDoc.md)
+- [API Documentation](documentation/API_DOCUMENTATION.md)
+- [Testing Guide](TESTING_GUIDE.md)
+- [Setup Troubleshooting](SETUP_TROUBLESHOOTING.md)
+
+## Tech Stack
+
+- **Frontend**: React 19 + Vite + Tailwind CSS + Material-UI
+- **Backend**: Node.js + Express
+- **Database**: PostgreSQL (Supabase)
+- **Payments**: Paystack
+- **Image Storage**: Cloudinary
+- **Email**: Resend
+
+## License
+
+MIT
