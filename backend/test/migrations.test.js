@@ -37,6 +37,22 @@ test('tables the app depends on exist', async () => {
   }
 });
 
+test('migrations not yet recorded re-run cleanly over objects that already exist', async () => {
+  // Mirrors production: only 001–018 are recorded in `migrations`, while 010a–010c
+  // (and possibly 019–021) were applied by hand. Running the rest must not fail.
+  const { runMigrations } = require('../src/migrations/run');
+  await pool.query(`DELETE FROM migrations WHERE name > '018_fix_017_regressions.sql' OR name LIKE '010_\\_%' ESCAPE '\\'`);
+  const { rows: before } = await pool.query('SELECT name FROM migrations ORDER BY name');
+  assert.ok(before.every((r) => r.name <= '018_fix_017_regressions.sql'));
+  assert.ok(!before.some((r) => /^010[abc]_/.test(r.name)));
+
+  const ran = await runMigrations(pool, { log: () => {} });
+  assert.deepEqual(ran, listMigrationFiles().filter((f) => /^010[abc]_/.test(f) || f > '018_fix_017_regressions.sql'));
+
+  const { rows: after } = await pool.query('SELECT name FROM migrations ORDER BY name');
+  assert.deepEqual(after.map((r) => r.name), listMigrationFiles());
+});
+
 test('reviews support guest buyers (021 applied on top of 010a)', async () => {
   const { rows } = await pool.query(
     `SELECT is_nullable FROM information_schema.columns
