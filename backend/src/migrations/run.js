@@ -1,20 +1,27 @@
-require('dotenv').config();
 const { Pool } = require('pg');
 const fs = require('fs');
 const path = require('path');
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false
-});
+const migrationsDir = __dirname;
 
-const runMigrations = async () => {
+const listMigrationFiles = () =>
+  fs.readdirSync(migrationsDir)
+    .filter(f => f.endsWith('.sql'))
+    .sort();
+
+/**
+ * Run every pending .sql migration in filename order, each in its own transaction.
+ * Usable from the CLI (`npm run migrate`) and from tests.
+ *
+ * @param {import('pg').Pool} pool
+ * @param {{ log?: (msg: string) => void }} [options]
+ * @returns {Promise<string[]>} names of the migrations that ran
+ */
+const runMigrations = async (pool, { log = console.log } = {}) => {
   const client = await pool.connect();
+  const ran = [];
 
   try {
-    console.log('🔄 Starting database migrations...\n');
-
-    // Create migrations table if it doesn't exist
     await client.query(`
       CREATE TABLE IF NOT EXISTS migrations (
         id SERIAL PRIMARY KEY,
@@ -23,59 +30,54 @@ const runMigrations = async () => {
       );
     `);
 
-    // Get list of migration files
-    const migrationsDir = __dirname;
-    const files = fs.readdirSync(migrationsDir)
-      .filter(f => f.endsWith('.sql'))
-      .sort();
-
+    const files = listMigrationFiles();
     if (files.length === 0) {
-      console.log('⚠️  No migration files found in', migrationsDir);
-      return;
+      log(`No migration files found in ${migrationsDir}`);
+      return ran;
     }
 
-    // Get already executed migrations
-    const { rows: executedMigrations } = await client.query(
-      'SELECT name FROM migrations'
-    );
-    const executedNames = executedMigrations.map(m => m.name);
+    const { rows } = await client.query('SELECT name FROM migrations');
+    const executed = new Set(rows.map(r => r.name));
 
-    // Run pending migrations
     for (const file of files) {
-      if (executedNames.includes(file)) {
-        console.log(`⏭️  Skipping ${file} (already executed)`);
-        continue;
-      }
+      if (executed.has(file)) continue;
 
-      console.log(`🔄 Running migration: ${file}`);
-
+      log(`Running migration: ${file}`);
       const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
 
       await client.query('BEGIN');
       try {
         await client.query(sql);
-        await client.query(
-          'INSERT INTO migrations (name) VALUES ($1)',
-          [file]
-        );
+        await client.query('INSERT INTO migrations (name) VALUES ($1)', [file]);
         await client.query('COMMIT');
-        console.log(`✅ ${file} completed\n`);
+        ran.push(file);
       } catch (error) {
         await client.query('ROLLBACK');
-        console.error(`❌ Error in ${file}:`, error.message);
+        error.message = `Migration ${file} failed: ${error.message}`;
         throw error;
       }
     }
 
-    console.log('✅ All migrations completed successfully!\n');
-
-  } catch (error) {
-    console.error('❌ Migration failed:', error);
-    process.exit(1);
+    log(ran.length ? `Applied ${ran.length} migration(s).` : 'Database is up to date.');
+    return ran;
   } finally {
     client.release();
-    await pool.end();
   }
 };
 
-runMigrations();
+module.exports = { runMigrations, listMigrationFiles };
+
+if (require.main === module) {
+  require('dotenv').config();
+  const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
+  });
+
+  runMigrations(pool)
+    .catch((error) => {
+      console.error(error.message);
+      process.exitCode = 1;
+    })
+    .finally(() => pool.end());
+}

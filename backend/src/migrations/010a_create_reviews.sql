@@ -1,3 +1,8 @@
+-- Moved from the old backend/migrations/ folder so a fresh database can be built with
+-- `npm run migrate`. Production already has these objects (applied by hand), so every
+-- statement here is safe to re-run: IF NOT EXISTS everywhere, functions keep the
+-- search_path pin from 014, and triggers are dropped before being recreated.
+
 -- Create reviews table
 CREATE TABLE IF NOT EXISTS reviews (
   id SERIAL PRIMARY KEY,
@@ -18,11 +23,11 @@ CREATE TABLE IF NOT EXISTS reviews (
 );
 
 -- Create indexes for better query performance
-CREATE INDEX idx_reviews_product_id ON reviews(product_id);
-CREATE INDEX idx_reviews_buyer_id ON reviews(buyer_id);
-CREATE INDEX idx_reviews_order_id ON reviews(order_id);
-CREATE INDEX idx_reviews_rating ON reviews(rating);
-CREATE INDEX idx_reviews_created_at ON reviews(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_reviews_product_id ON reviews(product_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_buyer_id ON reviews(buyer_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_order_id ON reviews(order_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_rating ON reviews(rating);
+CREATE INDEX IF NOT EXISTS idx_reviews_created_at ON reviews(created_at DESC);
 
 -- Create review_helpful table to track who marked reviews as helpful
 CREATE TABLE IF NOT EXISTS review_helpful (
@@ -33,8 +38,8 @@ CREATE TABLE IF NOT EXISTS review_helpful (
   UNIQUE(review_id, user_id) -- One helpful mark per user per review
 );
 
-CREATE INDEX idx_review_helpful_review_id ON review_helpful(review_id);
-CREATE INDEX idx_review_helpful_user_id ON review_helpful(user_id);
+CREATE INDEX IF NOT EXISTS idx_review_helpful_review_id ON review_helpful(review_id);
+CREATE INDEX IF NOT EXISTS idx_review_helpful_user_id ON review_helpful(user_id);
 
 -- Add average_rating and review_count to products table
 ALTER TABLE products
@@ -62,7 +67,7 @@ BEGIN
 
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET search_path = public;
 
 -- Create trigger to automatically update product rating stats
 DROP TRIGGER IF EXISTS trigger_update_product_rating_stats ON reviews;
@@ -86,7 +91,7 @@ BEGIN
 
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET search_path = public;
 
 -- Create trigger to automatically update helpful count
 DROP TRIGGER IF EXISTS trigger_update_review_helpful_count ON review_helpful;

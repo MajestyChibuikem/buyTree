@@ -1,3 +1,8 @@
+-- Moved from the old backend/migrations/ folder so a fresh database can be built with
+-- `npm run migrate`. Production already has these objects (applied by hand), so every
+-- statement here is safe to re-run: IF NOT EXISTS everywhere, functions keep the
+-- search_path pin from 014, and triggers are dropped before being recreated.
+
 -- Migration 009: Favorite Products / Wishlist Feature
 -- Allows buyers to save products they're interested in
 
@@ -37,7 +42,7 @@ BEGIN
   END IF;
   RETURN NULL;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET search_path = public;
 
 -- Create trigger to automatically update favorites count
 DROP TRIGGER IF EXISTS trigger_update_favorites_count ON favorites;

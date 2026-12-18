@@ -8,7 +8,7 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "migrate": "node src/migrations/run.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test --test-concurrency=1 --test-global-setup=test/support/global-setup.js \"test/**/*.test.js\""
   },
   "keywords": [
     "marketplace",
@@ -37,6 +37,7 @@
     "pg": "^8.11.0"
   },
   "devDependencies": {
+    "embedded-postgres": "17.12.0-beta.19",
     "nodemon": "^3.0.2"
   }
 }

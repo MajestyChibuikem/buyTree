@@ -5,7 +5,7 @@ const createTransporter = () => {
   // For development, use Ethereal (fake SMTP)
   // For production, configure with real SMTP service (Gmail, SendGrid, etc.)
   if (process.env.NODE_ENV === 'production') {
-    return nodemailer.createTransporter({
+    return nodemailer.createTransport({
       host: process.env.SMTP_HOST,
       port: process.env.SMTP_PORT,
       secure: true,
@@ -16,7 +16,7 @@ const createTransporter = () => {
     });
   } else {
     // Development: Log emails to console instead of sending
-    return nodemailer.createTransporter({
+    return nodemailer.createTransport({
       host: 'smtp.ethereal.email',
       port: 587,
       secure: false,

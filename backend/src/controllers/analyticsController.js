@@ -99,11 +99,11 @@ const getSellerAnalytics = async (req, res) => {
         o.seller_amount,
         o.status,
         o.created_at,
-        u.first_name,
-        u.last_name
+        COALESCE(u.first_name, o.delivery_name) AS first_name,
+        COALESCE(u.last_name, '') AS last_name
       FROM orders o
-      JOIN users u ON o.buyer_id = u.id
-      WHERE o.seller_id = $1
+      LEFT JOIN users u ON o.buyer_id = u.id
+      WHERE o.seller_id = $1 AND o.payment_status = 'paid'
       ORDER BY o.created_at DESC
       LIMIT 10`,
       [sellerId]
