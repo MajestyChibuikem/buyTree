@@ -1,0 +1,123 @@
+# BuyTree Launch Readiness Audit
+
+_December 2026. Every finding below was checked against the code; file references point to where it happens._
+
+## Verdict
+
+Not ready, and the gap is not polish. **The path money takes through the system is broken end to end**: taking payment, creating the order, paying the seller, refunding the buyer and resolving disputes. The storefronts, dashboards and design are in good shape. Below them, the parts that make BuyTree trustworthy are either not working or not built yet.
+
+---
+
+## 1. Money path (blocking)
+
+| # | Problem | Where | What happens |
+|---|---|---|---|
+| 1.1 | `verifyPayment` uses `validatedItems`, which only exists inside `createOrder` | `orderController.js:354` | A `ReferenceError` is thrown after the order rows are inserted, so **every successful payment ends in a 500**. The buyer is charged and sees an error. Introduced in `31d8d72` (guest checkout). |
+| 1.2 | Transactions are not real transactions | `config/database.js` exports a `Pool`; `BEGIN`/`COMMIT`/`ROLLBACK` go through `pool.query` | Each query can run on a different connection, so a "rollback" may undo nothing. Combined with 1.1, you get half-created orders and stock taken off for orders that don't exist. A retry then returns "Payment already verified" for those broken orders. |
+| 1.3 | No Paystack webhook | `order.routes.js` | Orders are only created when the buyer's browser comes back to `/payment/callback`. If the buyer closes the tab or loses signal, they've paid and no order exists. |
+| 1.4 | Overselling | `createOrder` checks stock; `verifyPayment` subtracts it without checking again | If two buyers pay for the last item, the second one hits `CHECK (quantity_available >= 0)` *after paying*: paid, no order, and no way to refund. |
+| 1.5 | No refunds anywhere | `updateOrderStatus` (cancellation removed "until Paystack refund integration"), `adminResolveDispute` | Resolving a dispute writes `refund_amount` to a row. No money moves. |
+| 1.6 | Payouts do not exist | `payout_status = 'scheduled'` is set in three places; nothing ever reads it | `createOrder` looks up the seller's subaccount but never sends it to Paystack, so **100% of the money lands in BuyTree's account** and nothing pays sellers out. |
+| 1.7 | Sellers can mark their own orders delivered | `updateOrderStatus` allows `in_transit → delivered` | That schedules the payout without the buyer confirming, which contradicts "paid after the buyer confirms delivery". |
+| 1.8 | The 48-hour dispute window isn't enforced | `can_dispute DEFAULT TRUE` in `003_cart_and_orders.sql`, never set to false | Buyers can dispute at any time. An open dispute doesn't hold the payout. |
+| 1.9 | No admin screen for disputes | Backend routes exist; the frontend only shows a count on `AdminDashboard` | Admins can't read or resolve a dispute. |
+| 1.10 | Amounts in kobo are computed with decimals | `amount: totalAmount * 100` | e.g. `4999.99 * 100 = 499998.99999999994`, which Paystack rejects. Money should be stored and computed in whole kobo. |
+| 1.11 | Payment references can collide | `` `BT-${Date.now()}-guest` `` | Two guests checking out in the same millisecond get the same reference. |
+
+**A decision is needed before 1.6 can be built: how money flows.**
+- **Split at payment** (Paystack subaccounts): the seller is paid on Paystack's own schedule. It's simple, but BuyTree can't hold money for a 48-hour dispute window, so buyer protection means chasing sellers for refunds.
+- **Hold then pay out** (BuyTree keeps the balance and sends it with the Paystack Transfers API after delivery and the dispute window): this matches the promise in the README, but BuyTree is then holding customers' money. Check what Paystack's terms and Nigerian regulations (CBN) say about that before building it.
+
+## 2. Sellers can't run a business yet
+
+| # | Problem | Where |
+|---|---|---|
+| 2.1 | **Sellers never see guest orders.** Both seller order queries do an inner join on `users` by `buyer_id`, and guest orders have no `buyer_id`, so they drop out. Guest checkout is now the main way to buy. | `getSellerOrders`, `getSellerOrdersByStatus` |
+| 2.2 | The order total shown with pagination doesn't match the list, because the count query skips that join | `getSellerOrdersByStatus` |
+| 2.3 | Seller approval has no effect. `verification_status` is only read in `adminController`; signup sets `is_verified = true`; shop pages, product pages and checkout never check it. A suspended seller can keep selling. | `sellerController.js:131`, shop and product controllers, `createOrder` |
+| 2.4 | Choosing bank code `001` skips bank verification and creates a fake subaccount, and that code path is live in production | `sellerController.js:51`, `:85` |
+| 2.5 | Emails are sent inside the "transaction" with nothing catching failures, so if the email service is down, the seller can't change an order's status | `updateOrderStatus` |
+
+## 3. Security and privacy
+
+| # | Problem | Where |
+|---|---|---|
+| 3.1 | The tracking token contains the buyer's email, scrambled with a key written into the code (`'buytree_secret'`). Anyone who has seen the code can read the email back out. | `orderController.js:5-23` |
+| 3.2 | One tracking link shows the buyer's **whole order history across every shop**, including the tracking token of each order. Whoever holds one link can confirm delivery on (which releases the payout) or open a dispute against any of that buyer's orders. | `getOrderByTrackingToken` |
+| 3.3 | Rate limiting is turned off, including on public endpoints: order creation, tracking, guest reviews, and AI chat (which costs money per message) | `app.js:23` |
+| 3.4 | Raw `error.message` is sent back to clients in nearly every handler | everywhere |
+| 3.5 | The login token is stored in `localStorage`, lasts 7 days, and can't be revoked | `AuthContext.jsx`, `authController.js:7` |
+| 3.6 | The health check opens a new database pool on every request | `app.js` `/api/health` |
+
+## 4. Engineering foundation
+
+| # | Problem |
+|---|---|
+| 4.1 | **There are no tests at all.** For a payments product, the money path needs integration tests running against Paystack test mode. |
+| 4.2 | **A fresh database can't be built.** The `reviews`, `order_status_history` and `order_seller_notes` tables are only created in the old `backend/migrations/` folder, which `npm run migrate` never runs. `021` then tries to alter `reviews` and fails. |
+| 4.3 | The frontend ships as one 2 MB JavaScript file. Buyers on mobile data download the admin and home-page animation code just to view a shop. |
+| 4.4 | Logs only go to the console, and there's no error tracking. Nobody would find out about 1.1 in production. |
+
+## 5. Pages and design consistency
+
+Checked by reading every page and opening each one in a browser at desktop width (1024px) and phone width (375px). Seller and admin pages were viewed with a throwaway mock API standing in for the backend.
+
+**Routes:** all 24 pages exist and every one is routed. Every internal link points at a real route.
+
+**Using the new cinematic design (15):** Home, Login, Signup, Forgot/Reset Password, Shop, Product, Cart, Checkout, Orders lookup, Order tracking, Seller Overview/Products/Orders/Analytics.
+
+**Still in the old design (8):**
+
+| Page | Who sees it | Old style |
+|---|---|---|
+| `PaymentCallback` | **Every buyer, right after paying** | Grey card with a green button |
+| `Landing` (`/buy-tree/become-a-seller`) | Prospective sellers | Green SaaS page. Copy says "campus community" and "money hits your account immediately", which is wrong on both counts. |
+| `BecomeSeller` | New sellers | Green form. Also logs a React "setState during render" error. |
+| `SellerOrderManagement` | Sellers (no link points to it) | Grey/green, with coloured stat cards |
+| `AdminDashboard`, `AdminSellers`, `AdminOrders` | Admins | Grey tables, red logout button, no sidebar |
+| `AdminAnalytics` | Admins | An even older set of global CSS classes (`page-container`, `btn-secondary`). Also calls `axios` directly instead of the shared API client. |
+
+**Shared components still in the old style:** `OrderDetailModal` and `OrderStatusWorkflow` (only used by the old order page), `ChatWidget` (shown on every shop page), and `ReviewList` (half converted, shown on every product page).
+
+**Layout bugs found in the browser:**
+- **The seller dashboard is unusable on a phone.** At 375px the sidebar opens expanded and covers most of the screen, leaving the content in a thin strip. `CinematicDashboardLayout` has no mobile handling at all. Most Nigerian sellers will run their shop from a phone.
+- The home-page "BUYTREE" headline overflows: the screen shows "UYTRE" at 1024px and "YTR" on a phone. The size is fixed at 120–160px, so it doesn't scale with the screen.
+- The "+ Add Product" button on Seller Products is pushed against the right edge at 1024px.
+- The Checkout order summary looked cut off on the right at 1024px. This needs checking with a real cart.
+- There's no error boundary, so one component crash blanks the whole app with a white screen.
+- `ShopContext` reads the literal string `"undefined"` from localStorage and logs a JSON parse error.
+
+**Pages and features that should exist but don't:**
+- **Shop branding settings.** The core promise is "your logo, your colors", yet there's no settings page and no API to update a shop. `shop_logo_url` exists in the schema but nothing ever writes to it; there's no color column; and `Shop.jsx` reads a `shop_cover_url` that no migration creates.
+- **Terms and Privacy pages.** Checkout tells buyers "you agree to our terms and conditions" and links nowhere.
+- **Admin disputes and bypass-flag pages.** The backend endpoints exist; there's no screen for them.
+- **A seller payouts page**, once payouts exist.
+- **A real 404 page.** Unknown URLs quietly redirect to the home page.
+- Dead buttons on the home page: "Get Template" (left over from the template it was built from), and Features, Privacy and Terms in the footer.
+
+## 6. Product questions (decisions, not bugs)
+
+- **Delivery.** The delivery fee is hardcoded to 0 and sellers deliver themselves. Who delivers, who pays for it, and who proves it happened is the hardest part of e-commerce in Nigeria, and it drives the dispute rules.
+- **How buyers hear about their order.** Tracking currently arrives by email. Nigerian buyers live on WhatsApp.
+- **Seller onboarding.** How long it takes a seller to go from signing up to their first shared link.
+
+---
+
+## Proposed roadmap
+
+**Phase 0: Stop the bleeding** (a few weeks)
+Set up a test harness. Use real transactions (`pool.connect()` with one client per transaction). Fix `verifyPayment`. Add a webhook and make order creation idempotent, so the webhook and the browser callback both create exactly one order. Re-check stock when the order is created, inside a transaction (`SELECT … FOR UPDATE`). Compute money in kobo. Make guest orders visible to sellers. Make migrations build a fresh database.
+
+**Phase 1: Money model**
+Decide between splitting at payment and holding then paying out. Then build payouts, refunds, the 48-hour window, payout holds during disputes, and the admin dispute screen. Only the buyer or the window running out may mark an order delivered.
+
+**Phase 2: Trust and security**
+Replace tracking tokens with random, unguessable ones and stop returning other orders through them. Enforce seller approval everywhere. Remove the test-bank shortcuts. Turn rate limiting on. Stop leaking errors to clients.
+
+**Phase 3: Seller and buyer experience**
+A mobile layout for the seller dashboard. A shop branding settings page and API. Move the 8 remaining pages and 4 components to the cinematic design (payment result page first). Terms and Privacy pages, an admin disputes page, a 404 page, an error boundary. Delivery model, WhatsApp notifications, onboarding.
+
+**Phase 4: Performance, observability, AI**
+Split the frontend bundle, add error tracking, then switch on the AI features.
+
+**Then:** a private beta with 3–5 real sellers and real (small) money, before any public launch.
