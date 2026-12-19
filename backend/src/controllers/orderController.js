@@ -1,395 +1,49 @@
 const db = require('../config/database');
-const axios = require('axios');
-const crypto = require('crypto');
+const { decodeEmail } = require('../utils/trackingToken');
+const paymentService = require('../services/paymentService');
 
-const secretKey = 'buytree_secret';
-
-const encodeEmail = (email) => {
-  if (!email) return '';
-  const buffer = Buffer.from(email.toLowerCase().trim(), 'utf8');
-  const encoded = buffer.map((b, i) => b ^ secretKey.charCodeAt(i % secretKey.length));
-  return encoded.toString('hex');
-};
-
-const decodeEmail = (hex) => {
-  try {
-    if (!hex) return null;
-    const buffer = Buffer.from(hex, 'hex');
-    const decoded = buffer.map((b, i) => b ^ secretKey.charCodeAt(i % secretKey.length));
-    return decoded.toString('utf8');
-  } catch (e) {
-    return null;
-  }
-};
-
-// Initialize Paystack payment
+// Start checkout: price the cart on the server and initialize a Paystack payment.
 const createOrder = async (req, res) => {
   try {
-    const userId = req.user ? req.user.id : null;
-    const { orders, deliveryDetails } = req.body;
-
-    // Validate input
-    if (!orders || !Array.isArray(orders) || orders.length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid order data',
-      });
-    }
-
-    if (!deliveryDetails || !deliveryDetails.name || !deliveryDetails.phone || !deliveryDetails.address) {
-      return res.status(400).json({
-        success: false,
-        message: 'Delivery details are required',
-      });
-    }
-
-    // Get user email for Paystack (from user profile or deliveryDetails.email for guest)
-    let userEmail;
-    if (userId) {
-      const userResult = await db.query(
-        'SELECT email FROM users WHERE id = $1',
-        [userId]
-      );
-
-      if (userResult.rows.length === 0) {
-        return res.status(404).json({
-          success: false,
-          message: 'User not found',
-        });
-      }
-
-      userEmail = userResult.rows[0].email;
-    } else {
-      if (!deliveryDetails.email) {
-        return res.status(400).json({
-          success: false,
-          message: 'Email address is required for guest checkout',
-        });
-      }
-      userEmail = deliveryDetails.email;
-    }
-
-    // Calculate total amount across all orders
-    let totalAmount = 0;
-    const orderDetails = [];
-
-    for (const order of orders) {
-      const { sellerId, items } = order;
-
-      // Validate seller exists
-      const sellerResult = await db.query(
-        'SELECT id, shop_name, paystack_subaccount_code FROM sellers WHERE id = $1',
-        [sellerId]
-      );
-
-      if (sellerResult.rows.length === 0) {
-        return res.status(404).json({
-          success: false,
-          message: `Seller ${sellerId} not found`,
-        });
-      }
-
-      const seller = sellerResult.rows[0];
-
-      // Calculate order total and validate products
-      let orderTotal = 0;
-      const validatedItems = [];
-
-      for (const item of items) {
-        const { productId, quantity, price } = item;
-
-        // Validate product and stock
-        const productResult = await db.query(
-          `SELECT id, name, price, quantity_available
-           FROM products
-           WHERE id = $1 AND seller_id = $2 AND deleted_at IS NULL`,
-          [productId, sellerId]
-        );
-
-        if (productResult.rows.length === 0) {
-          return res.status(404).json({
-            success: false,
-            message: `Product ${productId} not found`,
-          });
-        }
-
-        const product = productResult.rows[0];
-
-        if (product.quantity_available < quantity) {
-          return res.status(400).json({
-            success: false,
-            message: `Insufficient stock for ${product.name}`,
-          });
-        }
-
-        const subtotal = product.price * quantity;
-        orderTotal += subtotal;
-
-        validatedItems.push({
-          productId: product.id,
-          productName: product.name,
-          productPrice: product.price,
-          quantity,
-          subtotal,
-        });
-      }
-
-      // Check minimum order value
-      if (orderTotal < 4000) {
-        return res.status(400).json({
-          success: false,
-          message: 'Minimum order value is ₦4,000',
-        });
-      }
-
-      totalAmount += orderTotal;
-
-      orderDetails.push({
-        sellerId,
-        shopName: seller.shop_name,
-        subaccountCode: seller.paystack_subaccount_code,
-        orderTotal,
-        items: validatedItems,
-      });
-    }
-
-    // Calculate platform fee (5%)
-    const platformFee = totalAmount * 0.05;
-
-    // Generate unique reference
-    const reference = `BT-${Date.now()}-${userId || 'guest'}`;
-
-    // Store order metadata temporarily (we'll create actual orders after payment)
-    const metadata = {
-      userId,
-      buyerEmail: userEmail,
-      orders: orderDetails,
-      deliveryDetails,
-      totalAmount,
-      platformFee,
-    };
-
-    // Initialize Paystack transaction
-    const paystackResponse = await axios.post(
-      'https://api.paystack.co/transaction/initialize',
-      {
-        email: userEmail,
-        amount: totalAmount * 100, // Convert to kobo
-        reference,
-        metadata,
-        callback_url: `${process.env.FRONTEND_URL}/payment/callback`,
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
-          'Content-Type': 'application/json',
-        },
-      }
-    );
-
-    if (!paystackResponse.data.status) {
-      return res.status(500).json({
-        success: false,
-        message: 'Failed to initialize payment',
-      });
-    }
-
-    res.json({
-      success: true,
-      message: 'Payment initialized',
-      data: {
-        authorization_url: paystackResponse.data.data.authorization_url,
-        access_code: paystackResponse.data.data.access_code,
-        reference,
-      },
+    const data = await paymentService.initializeCheckout({
+      userId: req.user ? req.user.id : null,
+      orders: req.body.orders,
+      deliveryDetails: req.body.deliveryDetails,
     });
+    res.json({ success: true, message: 'Payment initialized', data });
   } catch (error) {
+    if (error instanceof paymentService.CheckoutError) {
+      return res.status(error.status).json({ success: false, message: error.message, code: error.code });
+    }
     console.error('Create order error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to create order',
-      error: error.message,
-    });
+    res.status(500).json({ success: false, message: 'Failed to create order' });
   }
 };
 
-// Verify payment and create orders
+// Buyer's browser returns from Paystack: verify the payment and create the order.
+// The webhook does the same; whichever arrives first creates it, the other just reads it.
 const verifyPayment = async (req, res) => {
   try {
     const { reference } = req.params;
+    const result = await paymentService.completePayment(reference);
 
-    // Check if orders already exist for this payment reference (idempotency check)
-    const existingOrders = await db.query(
-      `SELECT o.id, o.order_number
-       FROM orders o
-       WHERE o.paystack_reference = $1`,
-      [reference]
-    );
-
-    if (existingOrders.rows.length > 0) {
-      // Orders already created for this payment - return success with existing orders
-      return res.json({
-        success: true,
-        message: 'Payment already verified',
-        data: {
-          orders: existingOrders.rows.map(order => ({
-            orderId: order.id,
-            orderNumber: order.order_number,
-          })),
-          reference,
-        },
-      });
-    }
-
-    // Verify transaction with Paystack
-    const paystackResponse = await axios.get(
-      `https://api.paystack.co/transaction/verify/${reference}`,
-      {
-        headers: {
-          Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
-        },
-      }
-    );
-
-    if (!paystackResponse.data.status || paystackResponse.data.data.status !== 'success') {
-      return res.status(400).json({
-        success: false,
-        message: 'Payment verification failed',
-      });
-    }
-
-    const paymentData = paystackResponse.data.data;
-    const { metadata } = paymentData;
-    const { userId, buyerEmail, orders, deliveryDetails, totalAmount } = metadata;
-
-    // Start transaction
-    await db.query('BEGIN');
-
-    try {
-      const createdOrders = [];
-
-      // Create orders for each seller
-      for (const orderDetail of orders) {
-        const { sellerId, orderTotal, items } = orderDetail;
-
-        const platformFee = orderTotal * 0.05;
-        const sellerAmount = orderTotal - platformFee;
-
-        // Calculate estimated delivery date (7 days from now)
-        const estimatedDeliveryDate = new Date();
-        estimatedDeliveryDate.setDate(estimatedDeliveryDate.getDate() + 7);
-
-        // Generate order number
-        const orderNumber = `ORD-${Date.now()}-${sellerId}`;
-
-        // Generate secure tracking token with email suffix
-        const trackingToken = `BT-${crypto.randomBytes(8).toString('hex')}-${encodeEmail(buyerEmail || deliveryDetails.email || '')}`;
-
-        // Create order
-        const orderResult = await db.query(
-          `INSERT INTO orders (
-            order_number, buyer_id, seller_id, total_amount, platform_fee, seller_amount,
-            status, payment_status, paystack_reference,
-            delivery_name, delivery_phone, delivery_address, notes,
-            estimated_delivery_date, buyer_email, tracking_token
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
-          RETURNING id, order_number, tracking_token`,
-          [
-            orderNumber,
-            userId || null,
-            sellerId,
-            orderTotal,
-            platformFee,
-            sellerAmount,
-            'pending',
-            'paid',
-            reference,
-            deliveryDetails.name,
-            deliveryDetails.phone,
-            deliveryDetails.address,
-            deliveryDetails.notes || null,
-            estimatedDeliveryDate,
-            buyerEmail || null,
-            trackingToken,
-          ]
-        );
-
-        const orderId = orderResult.rows[0].id;
-
-        // Create order items
-        for (const item of items) {
-          await db.query(
-            `INSERT INTO order_items (
-              order_id, product_id, product_name, product_price, quantity, subtotal
-            ) VALUES ($1, $2, $3, $4, $5, $6)`,
-            [
-              orderId,
-              item.productId,
-              item.productName,
-              item.productPrice,
-              item.quantity,
-              item.subtotal,
-            ]
-          );
-
-          // Update product stock
-          await db.query(
-            'UPDATE products SET quantity_available = quantity_available - $1 WHERE id = $2',
-            [item.quantity, item.productId]
-          );
-        }
-
-        createdOrders.push({
-          orderId,
-          orderNumber: orderResult.rows[0].order_number,
-          trackingToken: orderResult.rows[0].tracking_token,
+    switch (result.outcome) {
+      case 'completed':
+        return res.json({
+          success: true,
+          message: 'Payment verified and orders created',
+          data: { orders: result.orders, reference },
         });
-
-        // Send confirmation email to buyer (guest or registered)
-        const emailService = require('../services/emailService');
-        await emailService.sendOrderConfirmation({
-          buyerEmail: buyerEmail || deliveryDetails.email,
-          buyerName: deliveryDetails.name,
-          orderNumber: orderNumber,
-          items: validatedItems,
-          subtotal: orderTotal,
-          deliveryFee: 0,
-          totalAmount: orderTotal,
-          deliveryAddress: deliveryDetails,
-          trackingToken: trackingToken,
-        }).catch(e => console.error('Failed to send confirmation email:', e));
-      }
-
-      // Clear user's cart if logged in
-      if (userId) {
-        await db.query(
-          'DELETE FROM cart_items WHERE cart_id IN (SELECT id FROM carts WHERE user_id = $1)',
-          [userId]
-        );
-      }
-
-      // Commit transaction
-      await db.query('COMMIT');
-
-      res.json({
-        success: true,
-        message: 'Payment verified and orders created',
-        data: {
-          orders: createdOrders,
-          reference,
-        },
-      });
-    } catch (error) {
-      await db.query('ROLLBACK');
-      throw error;
+      case 'needs_refund':
+        return res.status(409).json({ success: false, code: 'NEEDS_REFUND', message: result.message });
+      case 'unknown_reference':
+        return res.status(404).json({ success: false, message: 'Payment not found' });
+      default:
+        return res.status(400).json({ success: false, message: 'Payment verification failed' });
     }
   } catch (error) {
     console.error('Verify payment error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to verify payment',
-      error: error.message,
-    });
+    res.status(500).json({ success: false, message: 'Failed to verify payment' });
   }
 };
 
@@ -552,10 +206,13 @@ const getSellerOrders = async (req, res) => {
         o.id, o.order_number, o.total_amount, o.seller_amount, o.status, o.payment_status,
         o.delivery_name, o.delivery_phone, o.delivery_address,
         o.estimated_delivery_date, o.created_at,
-        u.first_name, u.last_name, u.email
+        COALESCE(u.first_name, o.delivery_name) AS first_name,
+        COALESCE(u.last_name, '') AS last_name,
+        COALESCE(u.email, o.buyer_email) AS email,
+        (o.buyer_id IS NULL) AS is_guest
       FROM orders o
-      JOIN users u ON o.buyer_id = u.id
-      WHERE o.seller_id = $1
+      LEFT JOIN users u ON o.buyer_id = u.id
+      WHERE o.seller_id = $1 AND o.payment_status = 'paid'
       ORDER BY o.created_at DESC`,
       [sellerId]
     );
@@ -616,83 +273,68 @@ const updateOrderStatus = async (req, res) => {
 
     const sellerId = sellerResult.rows[0].id;
 
-    // Get current order status
-    const orderResult = await db.query(
-      'SELECT * FROM orders WHERE id = $1 AND seller_id = $2',
-      [orderId, sellerId]
-    );
+    // Lock the order row so two quick clicks can't both pass the workflow check.
+    const outcome = await db.withTransaction(async (client) => {
+      const orderResult = await client.query(
+        'SELECT * FROM orders WHERE id = $1 AND seller_id = $2 FOR UPDATE',
+        [orderId, sellerId]
+      );
+      if (orderResult.rows.length === 0) {
+        return { status: 404, body: { success: false, message: 'Order not found' } };
+      }
+      const order = orderResult.rows[0];
 
-    if (orderResult.rows.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: 'Order not found',
-      });
-    }
+      const allowedTransitions = statusWorkflow[order.status] || [];
+      if (!allowedTransitions.includes(status)) {
+        return {
+          status: 400,
+          body: {
+            success: false,
+            message: `Cannot change status from "${order.status}" to "${status}". Allowed transitions: ${allowedTransitions.join(', ') || 'none (terminal state)'}`,
+          },
+        };
+      }
 
-    const order = orderResult.rows[0];
+      const result = await client.query(
+        `UPDATE orders
+         SET status = $1::varchar,
+             ready_for_pickup_at = CASE WHEN $1::varchar = 'ready_for_pickup' THEN CURRENT_TIMESTAMP ELSE ready_for_pickup_at END,
+             shipped_at = CASE WHEN $1::varchar = 'in_transit' THEN CURRENT_TIMESTAMP ELSE shipped_at END,
+             delivered_at = CASE WHEN $1::varchar = 'delivered' THEN CURRENT_TIMESTAMP ELSE delivered_at END,
+             payout_date = CASE WHEN $1::varchar = 'delivered' THEN CURRENT_TIMESTAMP + INTERVAL '1 day' ELSE payout_date END,
+             payout_status = CASE WHEN $1::varchar = 'delivered' THEN 'scheduled' ELSE payout_status END,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $2 AND seller_id = $3
+         RETURNING *`,
+        [status, orderId, sellerId]
+      );
 
-    // Validate status transition
-    const allowedTransitions = statusWorkflow[order.status] || [];
-    if (!allowedTransitions.includes(status)) {
-      return res.status(400).json({
-        success: false,
-        message: `Cannot change status from "${order.status}" to "${status}". Allowed transitions: ${allowedTransitions.join(', ') || 'none (terminal state)'}`,
-      });
-    }
-
-    // Start transaction
-    await db.query('BEGIN');
-
-    try {
-      // Update order status with appropriate timestamps
-      const updateQuery = `
-        UPDATE orders
-        SET status = $1::varchar,
-            ready_for_pickup_at = CASE WHEN $1::varchar = 'ready_for_pickup' THEN CURRENT_TIMESTAMP ELSE ready_for_pickup_at END,
-            shipped_at = CASE WHEN $1::varchar = 'in_transit' THEN CURRENT_TIMESTAMP ELSE shipped_at END,
-            delivered_at = CASE WHEN $1::varchar = 'delivered' THEN CURRENT_TIMESTAMP ELSE delivered_at END,
-            payout_date = CASE WHEN $1::varchar = 'delivered' THEN CURRENT_TIMESTAMP + INTERVAL '1 day' ELSE payout_date END,
-            payout_status = CASE WHEN $1::varchar = 'delivered' THEN 'scheduled' ELSE payout_status END,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = $2 AND seller_id = $3
-        RETURNING *
-      `;
-
-      const result = await db.query(updateQuery, [status, orderId, sellerId]);
-      const updatedOrder = result.rows[0];
-
-      // Record status change in history (manually insert with user info)
-      await db.query(
+      await client.query(
         `INSERT INTO order_status_history (order_id, old_status, new_status, changed_by, notes)
          VALUES ($1, $2, $3, $4, $5)`,
         [orderId, order.status, status, userId, notes || null]
       );
 
-      // Send notifications based on status change
-      const emailService = require('../services/emailService');
+      return { status: 200, updatedOrder: result.rows[0] };
+    });
 
-      if (status === 'ready_for_pickup') {
-        // Notify buyer order is ready
-        await emailService.sendOrderStatusUpdate(updatedOrder, 'ready_for_pickup');
-      } else if (status === 'in_transit') {
-        // Notify buyer order is in transit
-        await emailService.sendOrderStatusUpdate(updatedOrder, 'in_transit');
-      } else if (status === 'delivered') {
-        // Notify buyer to confirm delivery
-        await emailService.sendOrderStatusUpdate(updatedOrder, 'delivered');
-      }
-
-      await db.query('COMMIT');
-
-      res.json({
-        success: true,
-        message: 'Order status updated successfully',
-        data: updatedOrder,
-      });
-    } catch (error) {
-      await db.query('ROLLBACK');
-      throw error;
+    if (outcome.status !== 200) {
+      return res.status(outcome.status).json(outcome.body);
     }
+
+    // After COMMIT: an email failure must not undo the status change.
+    if (['ready_for_pickup', 'in_transit', 'delivered'].includes(status)) {
+      const emailService = require('../services/emailService');
+      emailService
+        .sendOrderStatusUpdate(outcome.updatedOrder)
+        .catch((error) => console.error('Status email failed:', error.message));
+    }
+
+    res.json({
+      success: true,
+      message: 'Order status updated successfully',
+      data: outcome.updatedOrder,
+    });
   } catch (error) {
     console.error('Update order status error:', error);
     res.status(500).json({
@@ -781,13 +423,17 @@ const getSellerOrdersByStatus = async (req, res) => {
     const sellerId = sellerResult.rows[0].id;
 
     // Build query
-    let query = `
+    const query = `
       SELECT
         o.id, o.order_number, o.total_amount, o.seller_amount, o.status, o.payment_status,
         o.delivery_name, o.delivery_phone, o.delivery_address, o.notes,
         o.estimated_delivery_date, o.created_at, o.ready_for_pickup_at, o.shipped_at, o.delivered_at,
         o.cancellation_deadline, o.payout_date, o.payout_status,
-        u.first_name, u.last_name, u.email, u.phone,
+        COALESCE(u.first_name, o.delivery_name) AS first_name,
+        COALESCE(u.last_name, '') AS last_name,
+        COALESCE(u.email, o.buyer_email) AS email,
+        COALESCE(u.phone, o.delivery_phone) AS phone,
+        (o.buyer_id IS NULL) AS is_guest,
         (SELECT json_agg(json_build_object(
           'id', oi.id,
           'product_name', oi.product_name,
@@ -799,43 +445,44 @@ const getSellerOrdersByStatus = async (req, res) => {
         WHERE oi.order_id = o.id
         ) as items
       FROM orders o
-      JOIN users u ON o.buyer_id = u.id
+      LEFT JOIN users u ON o.buyer_id = u.id
       WHERE o.seller_id = $1 AND o.payment_status = 'paid'
     `;
 
     const params = [sellerId];
-    let paramCount = 1;
+    let filters = '';
 
     // Filter by status if not 'all'
     if (status !== 'all') {
-      paramCount++;
-      query += ` AND o.status = $${paramCount}`;
       params.push(status);
+      filters += ` AND o.status = $${params.length}`;
     }
 
-    // Search by order number or buyer name
+    // Search by order number, buyer name (account or delivery name) or email
     if (search) {
-      paramCount++;
-      query += ` AND (o.order_number ILIKE $${paramCount} OR CONCAT(u.first_name, ' ', u.last_name) ILIKE $${paramCount})`;
       params.push(`%${search}%`);
+      const n = params.length;
+      filters += ` AND (o.order_number ILIKE $${n}
+                     OR o.delivery_name ILIKE $${n}
+                     OR CONCAT(u.first_name, ' ', u.last_name) ILIKE $${n}
+                     OR COALESCE(u.email, o.buyer_email) ILIKE $${n})`;
     }
 
-    // Add ordering and pagination
-    query += ` ORDER BY o.created_at DESC LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
-    params.push(parseInt(limit), (parseInt(page) - 1) * parseInt(limit));
+    const pageNum = Math.max(1, parseInt(page) || 1);
+    const pageSize = Math.min(100, Math.max(1, parseInt(limit) || 20));
 
-    const result = await db.query(query, params);
+    const result = await db.query(
+      `${query}${filters} ORDER BY o.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      [...params, pageSize, (pageNum - 1) * pageSize]
+    );
 
-    // Get total count
-    let countQuery = 'SELECT COUNT(*) FROM orders o WHERE o.seller_id = $1 AND o.payment_status = \'paid\'';
-    const countParams = [sellerId];
-
-    if (status !== 'all') {
-      countQuery += ' AND o.status = $2';
-      countParams.push(status);
-    }
-
-    const countResult = await db.query(countQuery, countParams);
+    // Same joins and filters as the list, so the total matches what's shown.
+    const countResult = await db.query(
+      `SELECT COUNT(*) FROM orders o
+       LEFT JOIN users u ON o.buyer_id = u.id
+       WHERE o.seller_id = $1 AND o.payment_status = 'paid'${filters}`,
+      params
+    );
     const totalOrders = parseInt(countResult.rows[0].count);
 
     res.json({
@@ -843,10 +490,10 @@ const getSellerOrdersByStatus = async (req, res) => {
       data: {
         orders: result.rows,
         pagination: {
-          page: parseInt(page),
-          limit: parseInt(limit),
+          page: pageNum,
+          limit: pageSize,
           total: totalOrders,
-          pages: Math.ceil(totalOrders / parseInt(limit)),
+          pages: Math.ceil(totalOrders / pageSize),
         },
       },
     });
@@ -1016,6 +663,37 @@ const getOrderStatusHistory = async (req, res) => {
   }
 };
 
+// Buyer confirms delivery: in_transit -> delivered, atomically. Returns the updated
+// order, or null if it was no longer in transit (e.g. a double click).
+const markDeliveredByBuyer = async (orderId, changedBy, note) => {
+  const updated = await db.withTransaction(async (client) => {
+    const { rows } = await client.query(
+      `UPDATE orders
+       SET status = 'delivered',
+           delivered_at = CURRENT_TIMESTAMP,
+           payout_date = CURRENT_TIMESTAMP + INTERVAL '1 day',
+           payout_status = 'scheduled',
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1 AND status = 'in_transit'
+       RETURNING *`,
+      [orderId]
+    );
+    if (rows.length === 0) return null;
+    await client.query(
+      `INSERT INTO order_status_history (order_id, old_status, new_status, changed_by, notes)
+       VALUES ($1, 'in_transit', 'delivered', $2, $3)`,
+      [orderId, changedBy, note]
+    );
+    return rows[0];
+  });
+
+  if (updated) {
+    const emailService = require('../services/emailService');
+    emailService.sendOrderStatusUpdate(updated).catch((error) => console.error('Delivery email failed:', error.message));
+  }
+  return updated;
+};
+
 // Buyer confirms delivery
 const confirmDelivery = async (req, res) => {
   try {
@@ -1054,28 +732,10 @@ const confirmDelivery = async (req, res) => {
       });
     }
 
-    // Update order status
-    await db.query(
-      `UPDATE orders
-       SET status = 'delivered',
-           delivered_at = CURRENT_TIMESTAMP,
-           payout_date = CURRENT_TIMESTAMP + INTERVAL '1 day',
-           payout_status = 'scheduled',
-           updated_at = CURRENT_TIMESTAMP
-       WHERE id = $1`,
-      [orderId]
-    );
-
-    // Record status change
-    await db.query(
-      `INSERT INTO order_status_history (order_id, old_status, new_status, changed_by, notes)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [orderId, order.status, 'delivered', userId, feedback || 'Buyer confirmed delivery']
-    );
-
-    // Send notification to seller
-    const emailService = require('../services/emailService');
-    await emailService.sendOrderStatusUpdate(order, 'delivered');
+    const updated = await markDeliveredByBuyer(order.id, userId, feedback || 'Buyer confirmed delivery');
+    if (!updated) {
+      return res.status(409).json({ success: false, message: 'Order status changed; please refresh' });
+    }
 
     res.json({
       success: true,
@@ -1226,28 +886,10 @@ const confirmDeliveryByToken = async (req, res) => {
       });
     }
 
-    // Update order status
-    await db.query(
-      `UPDATE orders
-       SET status = 'delivered',
-           delivered_at = CURRENT_TIMESTAMP,
-           payout_date = CURRENT_TIMESTAMP + INTERVAL '1 day',
-           payout_status = 'scheduled',
-           updated_at = CURRENT_TIMESTAMP
-       WHERE id = $1`,
-      [order.id]
-    );
-
-    // Record status change
-    await db.query(
-      `INSERT INTO order_status_history (order_id, old_status, new_status, changed_by, notes)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [order.id, order.status, 'delivered', null, feedback || 'Guest buyer confirmed delivery']
-    );
-
-    // Send notification to seller
-    const emailService = require('../services/emailService');
-    await emailService.sendOrderStatusUpdate(order, 'delivered');
+    const updated = await markDeliveredByBuyer(order.id, null, feedback || 'Guest buyer confirmed delivery');
+    if (!updated) {
+      return res.status(409).json({ success: false, message: 'Order status changed; please refresh' });
+    }
 
     res.json({
       success: true,

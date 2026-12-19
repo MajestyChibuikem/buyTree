@@ -56,6 +56,10 @@ app.use(cors({
 }));
 
 // Body parsers
+// Paystack webhook needs the raw body for signature checks, so it is mounted
+// before the JSON parser with its own raw parser.
+app.use('/api/payments', express.raw({ type: 'application/json', limit: '1mb' }), require('./routes/payment.routes'));
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -65,15 +69,7 @@ app.use(requestLogger);
 // Health check endpoint
 app.get('/api/health', async (req, res) => {
   try {
-    // Try to connect to database
-    const { Pool } = require('pg');
-    const pool = new Pool({
-      connectionString: process.env.DATABASE_URL,
-      ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false
-    });
-
-    await pool.query('SELECT NOW()');
-    await pool.end();
+    await require('./config/database').query('SELECT 1');
 
     res.json({
       status: 'ok',

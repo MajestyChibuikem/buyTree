@@ -103,6 +103,32 @@ Checked by reading every page and opening each one in a browser at desktop width
 
 ---
 
+## 7. Found while doing Phase 0
+
+- **No order email was ever sent.** `emailService.js` called `nodemailer.createTransporter`, which doesn't exist (the function is `createTransport`). Every order confirmation (the guest buyer's only copy of their tracking link) and every status update failed. The seller new-order email existed but nothing called it. Fixed; password reset emails were never affected.
+- **Seller signup failed on a database built from migrations.** 005 renamed `bank_account_number` to `account_number_old` but kept it `NOT NULL`, and 006's fix targeted the old name. Fixed by 023, which is safe to run on the live database.
+- **One payment could only ever create one order** (`orders.paystack_reference` is `UNIQUE`), so a cart with two sellers would have failed after payment. Checkout now takes one shop per payment, which matches the per-shop storefronts.
+- **The order status trigger from 010b writes its own history row**, so each status change is recorded twice (once by the trigger with no user, once by the app). Harmless, but the order timeline should be de-duplicated when it's redesigned.
+- **Checkout shows buyers a "Platform fee (5%)" line** that isn't added to their total, since the fee comes out of the seller's share. The wording needs fixing.
+
+## Phase 0 status
+
+Done, with 32 tests (`npm test` in `backend/`) running against a real Postgres built from the migrations:
+
+- [x] Test harness: Node test runner, a throwaway Postgres 17, fake Paystack. As a check, putting back the missing stock lock (1.4) and the guest-dropping join (2.1) made their tests fail.
+- [x] A fresh database builds from `npm run migrate` (4.2), including the old `backend/migrations/` files, now 010a–010c
+- [x] Real transactions via `db.withTransaction()` (1.2)
+- [x] Payment verification fixed (1.1): orders are created from a server-side payment intent, not Paystack metadata
+- [x] Paystack webhook with signature check (1.3); the webhook and the callback are idempotent, even when they arrive together
+- [x] Stock re-checked under row locks after payment (1.4); a sold-out payment is recorded as `needs_refund` instead of lost
+- [x] Money computed in whole kobo (1.10), unique payment references (1.11), and the amount paid checked against the amount priced
+- [x] Sellers and admins see guest orders (2.1); search and pagination totals agree (2.2); admin order search no longer errors
+- [x] Status changes and delivery confirmations are atomic and safe under double clicks; emails are sent after commit (2.5)
+
+**Before deploying:**
+1. On production, check what the migration runner thinks has been applied: `SELECT name FROM migrations ORDER BY name;`. If 001–021 are all listed, `npm run migrate` will only add 010a–010c, 022 and 023, which are written to be safe on a database that already has those objects. If the table is missing or incomplete (migrations were run by hand in the Supabase SQL editor), don't run `npm run migrate` as-is: record the already-applied names first, or apply 010a–010c, 022 and 023 by hand.
+2. Add the webhook URL in the Paystack dashboard (see `backend/README.md`).
+
 ## Proposed roadmap
 
 **Phase 0: Stop the bleeding** (a few weeks)

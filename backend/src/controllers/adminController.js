@@ -93,10 +93,10 @@ const getDashboardMetrics = async (req, res) => {
         o.total_amount,
         o.status,
         o.created_at,
-        u.first_name || ' ' || u.last_name as buyer_name,
+        COALESCE(u.first_name || ' ' || u.last_name, o.delivery_name) as buyer_name,
         s.shop_name
       FROM orders o
-      JOIN users u ON o.buyer_id = u.id
+      LEFT JOIN users u ON o.buyer_id = u.id
       JOIN sellers s ON o.seller_id = s.id
       ORDER BY o.created_at DESC
       LIMIT 10
@@ -293,19 +293,19 @@ const getAllOrders = async (req, res) => {
 
     if (search) {
       paramCount++;
-      whereClause += ` AND (o.order_number ILIKE $${paramCount} OR buyer.email ILIKE $${paramCount})`;
+      whereClause += ` AND (o.order_number ILIKE $${paramCount} OR COALESCE(buyer.email, o.buyer_email) ILIKE $${paramCount})`;
       queryParams.push(`%${search}%`);
     }
 
     const ordersResult = await db.query(`
       SELECT
         o.*,
-        buyer.first_name || ' ' || buyer.last_name as buyer_name,
-        buyer.email as buyer_email,
+        COALESCE(buyer.first_name || ' ' || buyer.last_name, o.delivery_name) as buyer_name,
+        COALESCE(buyer.email, o.buyer_email) as buyer_email,
         s.shop_name,
         s.shop_slug
       FROM orders o
-      JOIN users buyer ON o.buyer_id = buyer.id
+      LEFT JOIN users buyer ON o.buyer_id = buyer.id
       JOIN sellers s ON o.seller_id = s.id
       WHERE ${whereClause}
       ORDER BY o.created_at DESC
@@ -316,6 +316,7 @@ const getAllOrders = async (req, res) => {
     const countResult = await db.query(`
       SELECT COUNT(*) as total
       FROM orders o
+      LEFT JOIN users buyer ON o.buyer_id = buyer.id
       WHERE ${whereClause}
     `, queryParams);
 
