@@ -79,7 +79,8 @@ Product photos in the starter catalogues come from Unsplash, and each one was ch
 `/waitlist` writes straight to the `waitlist` table in Supabase (backend migration `024_waitlist.sql`) using the public anon key, so it works before the backend is hosted. That role can only add rows; read the list in the Supabase dashboard. To turn it on:
 
 1. Apply `backend/src/migrations/024_waitlist.sql` (with `npm run migrate`, or paste it into the Supabase SQL editor).
-2. In Vercel, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (Supabase → Project Settings → API) and redeploy.
+2. In the Supabase dashboard, open your project and click **Connect** (or go to Project Settings → API Keys / Data API). Copy the **Project URL** (`https://<project-ref>.supabase.co`) and the **publishable** key (`sb_publishable_…`) or, on older projects, the **anon public** key (starts `eyJ`). Never use the secret or `service_role` key here: the browser can see it.
+3. In Vercel → your project → Settings → Environment Variables, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` with those values, then redeploy (Vite reads them at build time).
 
 Until then the form says the waitlist isn't connected yet.
 

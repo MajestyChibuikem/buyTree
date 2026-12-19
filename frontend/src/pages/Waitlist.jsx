@@ -14,14 +14,17 @@ async function joinWaitlist(entry) {
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
     throw new Error('The waitlist is not connected yet. Please try again soon.');
   }
-  const response = await fetch(`${SUPABASE_URL}/rest/v1/waitlist`, {
+  const headers = {
+    apikey: SUPABASE_ANON_KEY,
+    'Content-Type': 'application/json',
+    Prefer: 'return=minimal',
+  };
+  // Legacy anon keys are JWTs and also go in Authorization. Newer publishable
+  // keys (sb_publishable_…) aren't JWTs and only go in the apikey header.
+  if (SUPABASE_ANON_KEY.startsWith('eyJ')) headers.Authorization = `Bearer ${SUPABASE_ANON_KEY}`;
+  const response = await fetch(`${SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/waitlist`, {
     method: 'POST',
-    headers: {
-      apikey: SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-      'Content-Type': 'application/json',
-      Prefer: 'return=minimal',
-    },
+    headers,
     body: JSON.stringify(entry),
   });
   // 409: this email is already on the list, which is fine.
