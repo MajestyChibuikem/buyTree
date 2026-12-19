@@ -7,7 +7,8 @@ export default function PaymentCallback() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { clearCart, refreshCart } = useCart();
-  const [status, setStatus] = useState('verifying'); // verifying, success, failed
+  const [status, setStatus] = useState('verifying'); // verifying, success, failed, refund
+  const [refundMessage, setRefundMessage] = useState('');
   const [orderData, setOrderData] = useState(null);
   const [trackingToken, setTrackingToken] = useState(null);
 
@@ -52,6 +53,13 @@ export default function PaymentCallback() {
         }
       } catch (error) {
         console.error('Payment verification error:', error);
+        // Paid, but the order couldn't be fulfilled (e.g. sold out mid-payment).
+        // The payment is recorded for a refund; tell the buyer that, not "failed".
+        if (error.response?.data?.code === 'NEEDS_REFUND') {
+          setRefundMessage(error.response.data.message);
+          setStatus('refund');
+          return;
+        }
         setStatus('failed');
       }
     };
@@ -149,9 +157,13 @@ export default function PaymentCallback() {
             </svg>
           </div>
 
-          <h2 className="mt-6 text-2xl font-bold text-gray-900">Payment Failed</h2>
+          <h2 className="mt-6 text-2xl font-bold text-gray-900">
+            {status === 'refund' ? 'Order Not Placed' : 'Payment Failed'}
+          </h2>
           <p className="mt-2 text-gray-600">
-            We couldn't verify your payment. Please try again or contact support.
+            {status === 'refund'
+              ? refundMessage || 'We could not complete your order. Your payment will be refunded in full.'
+              : "We couldn't verify your payment. Please try again or contact support."}
           </p>
 
           <div className="mt-6 space-y-3">

@@ -1,3 +1,8 @@
+-- Moved from the old backend/migrations/ folder so a fresh database can be built with
+-- `npm run migrate`. Production already has these objects (applied by hand), so every
+-- statement here is safe to re-run: IF NOT EXISTS everywhere, functions keep the
+-- search_path pin from 014, and triggers are dropped before being recreated.
+
 -- Migration: Enhanced Order Management System
 -- Purpose: Add fields and tables for enterprise-grade seller order management
 -- Date: 2025-01-19
@@ -13,8 +18,8 @@ CREATE TABLE IF NOT EXISTS order_status_history (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX idx_order_status_history_order_id ON order_status_history(order_id);
-CREATE INDEX idx_order_status_history_created_at ON order_status_history(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_order_status_history_order_id ON order_status_history(order_id);
+CREATE INDEX IF NOT EXISTS idx_order_status_history_created_at ON order_status_history(created_at DESC);
 
 -- Add seller notes table (internal notes for order fulfillment)
 CREATE TABLE IF NOT EXISTS order_seller_notes (
@@ -27,8 +32,8 @@ CREATE TABLE IF NOT EXISTS order_seller_notes (
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX idx_order_seller_notes_order_id ON order_seller_notes(order_id);
-CREATE INDEX idx_order_seller_notes_seller_id ON order_seller_notes(seller_id);
+CREATE INDEX IF NOT EXISTS idx_order_seller_notes_order_id ON order_seller_notes(order_id);
+CREATE INDEX IF NOT EXISTS idx_order_seller_notes_seller_id ON order_seller_notes(seller_id);
 
 -- Add notification preferences table for sellers
 CREATE TABLE IF NOT EXISTS seller_notification_preferences (
@@ -59,8 +64,8 @@ CREATE TABLE IF NOT EXISTS order_cancellations (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX idx_order_cancellations_order_id ON order_cancellations(order_id);
-CREATE INDEX idx_order_cancellations_created_at ON order_cancellations(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_order_cancellations_order_id ON order_cancellations(order_id);
+CREATE INDEX IF NOT EXISTS idx_order_cancellations_created_at ON order_cancellations(created_at DESC);
 
 -- Add additional fields to orders table if they don't exist
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS last_status_update TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
@@ -83,7 +88,7 @@ BEGIN
   NEW.updated_at = CURRENT_TIMESTAMP;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET search_path = public;
 
 -- Add trigger for order status updates
 DROP TRIGGER IF EXISTS trg_update_order_status_timestamp ON orders;
@@ -102,7 +107,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET search_path = public;
 
 -- Add trigger for status history tracking
 DROP TRIGGER IF EXISTS trg_track_order_status_change ON orders;
@@ -119,7 +124,7 @@ BEGIN
   NEW.cancellation_deadline = NEW.created_at + INTERVAL '30 minutes';
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET search_path = public;
 
 -- Add trigger for cancellation deadline
 DROP TRIGGER IF EXISTS trg_set_cancellation_deadline ON orders;
@@ -128,31 +133,11 @@ CREATE TRIGGER trg_set_cancellation_deadline
   FOR EACH ROW
   EXECUTE FUNCTION set_cancellation_deadline();
 
--- Create view for seller dashboard summary (performance optimization)
-CREATE OR REPLACE VIEW seller_order_dashboard_summary AS
-SELECT
-  seller_id,
-  COUNT(*) FILTER (WHERE status = 'pending' AND payment_status = 'paid') as pending_orders,
-  COUNT(*) FILTER (WHERE status = 'processing') as processing_orders,
-  COUNT(*) FILTER (WHERE status = 'ready_for_pickup') as ready_for_pickup_orders,
-  COUNT(*) FILTER (WHERE status = 'in_transit') as in_transit_orders,
-  COUNT(*) FILTER (WHERE status = 'delivered') as delivered_orders,
-  COUNT(*) FILTER (WHERE status = 'cancelled') as cancelled_orders,
-  COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE - INTERVAL '24 hours') as orders_last_24h,
-  COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE - INTERVAL '7 days') as orders_last_7days,
-  SUM(total_amount) FILTER (WHERE status = 'delivered' AND created_at >= CURRENT_DATE - INTERVAL '30 days') as revenue_last_30days,
-  SUM(seller_amount) FILTER (WHERE payout_status = 'completed') as total_payouts_completed,
-  SUM(seller_amount) FILTER (WHERE payout_status = 'pending' OR payout_status = 'scheduled') as pending_payouts
-FROM orders
-WHERE payment_status = 'paid'
-GROUP BY seller_id;
+-- seller_order_dashboard_summary is created by 013_security_fixes.sql (security_invoker).
 
 -- Add comments for documentation
 COMMENT ON TABLE order_status_history IS 'Audit trail for all order status changes';
 COMMENT ON TABLE order_seller_notes IS 'Internal notes sellers can add to orders for fulfillment tracking';
 COMMENT ON TABLE seller_notification_preferences IS 'Seller preferences for email and SMS notifications';
 COMMENT ON TABLE order_cancellations IS 'Tracking of all order cancellations with reasons and refund status';
-COMMENT ON VIEW seller_order_dashboard_summary IS 'Materialized summary of seller orders for fast dashboard loading';
 
--- Migration complete
--- Run this SQL in your Supabase SQL Editor

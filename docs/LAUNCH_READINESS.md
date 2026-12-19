@@ -103,6 +103,51 @@ Checked by reading every page and opening each one in a browser at desktop width
 
 ---
 
+## 7. Found while doing Phase 0
+
+- **No order email was ever sent.** `emailService.js` called `nodemailer.createTransporter`, which doesn't exist (the function is `createTransport`). Every order confirmation (the guest buyer's only copy of their tracking link) and every status update failed. The seller new-order email existed but nothing called it. Fixed; password reset emails were never affected.
+- **Seller signup failed on a database built from migrations.** 005 renamed `bank_account_number` to `account_number_old` but kept it `NOT NULL`, and 006's fix targeted the old name. Fixed by 023, which is safe to run on the live database.
+- **One payment could only ever create one order** (`orders.paystack_reference` is `UNIQUE`), so a cart with two sellers would have failed after payment. Checkout now takes one shop per payment, which matches the per-shop storefronts.
+- **The order status trigger from 010b writes its own history row**, so each status change is recorded twice (once by the trigger with no user, once by the app). Harmless, but the order timeline should be de-duplicated when it's redesigned.
+- **Checkout shows buyers a "Platform fee (5%)" line** that isn't added to their total, since the fee comes out of the seller's share. The wording needs fixing.
+
+## Phase 0 status
+
+Done, with 32 tests (`npm test` in `backend/`) running against a real Postgres built from the migrations:
+
+- [x] Test harness: Node test runner, a throwaway Postgres 17, fake Paystack. As a check, putting back the missing stock lock (1.4) and the guest-dropping join (2.1) made their tests fail.
+- [x] A fresh database builds from `npm run migrate` (4.2), including the old `backend/migrations/` files, now 010a–010c
+- [x] Real transactions via `db.withTransaction()` (1.2)
+- [x] Payment verification fixed (1.1): orders are created from a server-side payment intent, not Paystack metadata
+- [x] Paystack webhook with signature check (1.3); the webhook and the callback are idempotent, even when they arrive together
+- [x] Stock re-checked under row locks after payment (1.4); a sold-out payment is recorded as `needs_refund` instead of lost
+- [x] Money computed in whole kobo (1.10), unique payment references (1.11), and the amount paid checked against the amount priced
+- [x] Sellers and admins see guest orders (2.1); search and pagination totals agree (2.2); admin order search no longer errors
+- [x] Status changes and delivery confirmations are atomic and safe under double clicks; emails are sent after commit (2.5)
+
+**Before deploying:**
+1. Production records 001–018 in its `migrations` table, so `npm run migrate` will run 010a–010c, 019–021, 022, 023 and 024. All of them are safe whether or not they were already applied by hand (021 was not, and was fixed). A test reproduces exactly this state.
+2. Add the webhook URL in the Paystack dashboard (see `backend/README.md`) once the backend is hosted.
+
+## 8. Demo mode and waitlist (branch `feat/demo-mode`)
+
+The live site has no backend yet, so "See How It Works" and "Launch Your Store" couldn't work. Now:
+
+- **`/demo`** opens a demo shop in the visitor's browser and runs it with the real seller pages. Simulated customers buy, the seller fulfils, buyers confirm and review. See `frontend/README.md`.
+- **`/waitlist`** collects early-access sign-ups into Supabase (migration 024; anon can insert, never read).
+- **The seller dashboard works on phones:** a top bar and slide-out menu below laptop width, and order cards instead of a sideways-scrolling table.
+- **Storefront branding, first pass:** a shop's brand colour drives its storefront accent and its logo shows in the header. The real backend still has no `brand_color` column, no `shop_cover_url` column and no settings page (section 5, "Shop branding settings"; Phase 3).
+
+Real bugs found and fixed along the way (all affect the real app, not just the demo):
+
+- **Sellers couldn't see what was ordered.** The seller order list returned no items, so there was nothing to pack from. It now returns the items (name, price, quantity, photo), and the order popup lists them.
+- **The order popup always showed a ₦0 platform fee** because the API didn't send `platform_fee`. Fixed, along with order notes.
+- **Every product showed "Inactive"** on the seller's products page, because the API didn't send `is_active`. Fixed.
+- **The order popup and the product form opened behind the sidebar** on desktop. They now render above it.
+- **Shop pages listed every category**, even ones the shop doesn't sell. They now list only the shop's own.
+
+Still open, noticed but not fixed: popups don't close with Escape; the seller dashboard's huge headings are tight on small phones; tracking pages still expose the buyer's other orders (3.2, Phase 2).
+
 ## Proposed roadmap
 
 **Phase 0: Stop the bleeding** (a few weeks)
@@ -115,7 +160,7 @@ Decide between splitting at payment and holding then paying out. Then build payo
 Replace tracking tokens with random, unguessable ones and stop returning other orders through them. Enforce seller approval everywhere. Remove the test-bank shortcuts. Turn rate limiting on. Stop leaking errors to clients.
 
 **Phase 3: Seller and buyer experience**
-A mobile layout for the seller dashboard. A shop branding settings page and API. Move the 8 remaining pages and 4 components to the cinematic design (payment result page first). Terms and Privacy pages, an admin disputes page, a 404 page, an error boundary. Delivery model, WhatsApp notifications, onboarding.
+A mobile layout for the seller dashboard (first pass done in section 8). A shop branding settings page and API. Move the 8 remaining pages and 4 components to the cinematic design (payment result page first). Terms and Privacy pages, an admin disputes page, a 404 page, an error boundary. Delivery model, WhatsApp notifications, onboarding.
 
 **Phase 4: Performance, observability, AI**
 Split the frontend bundle, add error tracking, then switch on the AI features.

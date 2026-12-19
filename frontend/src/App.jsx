@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ShopContextProvider } from './context/ShopContext';
@@ -26,6 +27,13 @@ import AdminOrders from './pages/AdminOrders';
 import AdminAnalytics from './pages/AdminAnalytics';
 import SellerProducts from './pages/SellerProducts';
 import PureVisualsTemplate from './pages/PureVisualsTemplate';
+import { isDemoActive } from './demo/storage';
+
+// Demo and waitlist pages are loaded on demand to keep the main bundle small.
+const DemoStart = lazy(() => import('./pages/DemoStart'));
+const Waitlist = lazy(() => import('./pages/Waitlist'));
+const DemoLayer = lazy(() => import('./demo/DemoLayer'));
+const demoActive = isDemoActive();
 
 // Smart fallback component that redirects based on auth status
 function SmartFallback() {
@@ -56,6 +64,8 @@ function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/demo" element={<Suspense fallback={null}><DemoStart /></Suspense>} />
+          <Route path="/waitlist" element={<Suspense fallback={null}><Waitlist /></Suspense>} />
           <Route path="/reset-password" element={<ResetPassword />} />
           {/* Shop pages - public */}
           <Route path="/shop/:shopSlug" element={<Shop />} />
@@ -163,6 +173,11 @@ function App() {
           />
           <Route path="*" element={<SmartFallback />} />
             </Routes>
+            {demoActive && (
+              <Suspense fallback={null}>
+                <DemoLayer />
+              </Suspense>
+            )}
           </CartProvider>
         </ShopContextProvider>
       </AuthProvider>

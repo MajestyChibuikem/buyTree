@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { orderService } from '../services/api';
+import useDataRefresh from '../hooks/useDataRefresh';
+import { createPortal } from 'react-dom';
+// Modals render on <body> so they sit above the dashboard sidebar.
 import CinematicDashboardLayout from '../layouts/CinematicDashboardLayout';
 import { motion as Motion, AnimatePresence, useScroll, useTransform } from 'framer-motion';
 
@@ -35,9 +38,11 @@ export default function SellerOrders() {
     fetchOrders();
   }, []);
 
-  const fetchOrders = async () => {
+  useDataRefresh(() => fetchOrders({ silent: true }));
+
+  const fetchOrders = async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const response = await orderService.getSellerOrders();
       setOrders(response.data);
     } catch (error) {
@@ -240,10 +245,10 @@ export default function SellerOrders() {
               <h3 className="text-3xl font-black tracking-tight text-zinc-300 mb-2">No {filterStatus !== 'all' ? filterStatus : ''} orders</h3>
             </div>
           ) : (
-            <div className="w-full overflow-x-auto">
-              <div className="min-w-[1000px]">
-                {/* Header */}
-                <div className="grid grid-cols-[1fr_2fr_1.5fr_1.5fr_2fr] gap-6 border-t-2 border-zinc-900 py-6">
+            <div className="w-full lg:overflow-x-auto">
+              <div className="lg:min-w-[1000px] border-t-2 border-zinc-900 lg:border-t-0">
+                {/* Header (a table on large screens, cards on phones) */}
+                <div className="hidden lg:grid grid-cols-[1fr_2fr_1.5fr_1.5fr_2fr] gap-6 border-t-2 border-zinc-900 py-6">
                    <div className="text-zinc-500 font-bold tracking-[0.2em] uppercase text-xs">Order</div>
                    <div className="text-zinc-500 font-bold tracking-[0.2em] uppercase text-xs">Customer</div>
                    <div className="text-zinc-500 font-bold tracking-[0.2em] uppercase text-xs">Earnings</div>
@@ -254,24 +259,24 @@ export default function SellerOrders() {
                 {/* Rows */}
                 <div className="flex flex-col">
                   {filteredOrders.map((order, i) => (
-                    <div key={order.id} className="grid grid-cols-[1fr_2fr_1.5fr_1.5fr_2fr] gap-6 py-8 border-t border-zinc-200 hover:bg-zinc-50/50 transition-colors group">
-                      <div className="self-center">
-                         <p className="text-zinc-500 font-mono text-sm">#{order.order_number}</p>
+                    <div key={order.id} className="grid grid-cols-2 lg:grid-cols-[1fr_2fr_1.5fr_1.5fr_2fr] gap-x-4 gap-y-3 lg:gap-6 py-6 lg:py-8 border-t border-zinc-200 first:border-t-0 lg:first:border-t hover:bg-zinc-50/50 transition-colors group">
+                      <div className="self-center col-span-2 lg:col-span-1 min-w-0">
+                         <p className="text-zinc-500 font-mono text-sm break-all">#{order.order_number}</p>
                          <p className="text-zinc-400 text-[10px] font-bold uppercase tracking-widest mt-1">{formatDate(order.created_at)}</p>
                       </div>
-                      <div className="self-center">
+                      <div className="self-center col-span-2 lg:col-span-1 min-w-0">
                          <p className="font-bold text-zinc-900 text-lg group-hover:text-cinematic-dark transition-colors">{order.first_name} {order.last_name}</p>
-                         <p className="text-zinc-500 text-xs font-medium mt-1">{order.email}</p>
+                         <p className="text-zinc-500 text-xs font-medium mt-1 truncate">{order.email}</p>
                       </div>
                       <div className="self-center">
                          <p className="font-black text-zinc-900 text-xl">{formatPrice(order.seller_amount)}</p>
                       </div>
-                      <div className="self-center">
+                      <div className="self-center justify-self-end lg:justify-self-auto">
                         <span className={`inline-block px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest border ${getStatusStyle(order.status)}`}>
                           {formatStatusLabel(order.status)}
                         </span>
                       </div>
-                      <div className="self-center flex items-center justify-end gap-6">
+                      <div className="self-center col-span-2 lg:col-span-1 flex items-center justify-between lg:justify-end gap-6">
                         <button
                           onClick={() => { setSelectedOrder(order); setShowDetailModal(true); }}
                           className="text-zinc-400 hover:text-zinc-900 text-xs font-bold uppercase tracking-widest transition-colors"
@@ -298,6 +303,7 @@ export default function SellerOrders() {
       </div>
 
       {/* Cinematic Modal for Order Details */}
+      {createPortal(
       <AnimatePresence>
         {showDetailModal && selectedOrder && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center px-4 py-10">
@@ -317,14 +323,15 @@ export default function SellerOrders() {
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               className="relative w-full max-w-3xl bg-white shadow-2xl overflow-hidden rounded-none"
             >
-              <div className="px-12 py-8 border-b-2 border-zinc-900 flex items-end justify-between bg-white">
-                <div>
+              <div className="px-6 md:px-12 py-6 md:py-8 border-b-2 border-zinc-900 flex items-end justify-between gap-4 bg-white">
+                <div className="min-w-0">
                   <p className="text-zinc-500 text-xs font-bold uppercase tracking-[0.2em] mb-2">Order Details</p>
-                  <h2 className="text-5xl font-black text-cinematic-dark tracking-tight">#{selectedOrder.order_number}</h2>
+                  <h2 className="text-2xl md:text-4xl font-black text-cinematic-dark tracking-tight break-all">#{selectedOrder.order_number}</h2>
                 </div>
                 <button 
                   onClick={() => setShowDetailModal(false)} 
-                  className="w-12 h-12 border border-zinc-200 hover:bg-zinc-100 flex items-center justify-center text-zinc-900 transition-colors"
+                  aria-label="Close"
+                  className="w-12 h-12 shrink-0 border border-zinc-200 hover:bg-zinc-100 flex items-center justify-center text-zinc-900 transition-colors"
                 >
                   <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M6 18L18 6M6 6l12 12" />
@@ -332,7 +339,7 @@ export default function SellerOrders() {
                 </button>
               </div>
 
-              <div className="px-12 py-12 space-y-12 max-h-[60vh] overflow-y-auto">
+              <div className="px-6 md:px-12 py-8 md:py-12 space-y-10 md:space-y-12 max-h-[70vh] md:max-h-[60vh] overflow-y-auto">
                 
                 {/* Status Tracker */}
                 <div>
@@ -341,6 +348,29 @@ export default function SellerOrders() {
                       {formatStatusLabel(selectedOrder.status)}
                    </span>
                 </div>
+
+                {/* What to pack */}
+                {selectedOrder.items?.length > 0 && (
+                  <div>
+                    <p className="text-zinc-500 text-xs font-bold uppercase tracking-[0.2em] mb-4 border-b border-zinc-200 pb-2">Items</p>
+                    <ul className="divide-y divide-zinc-100">
+                      {selectedOrder.items.map((item) => (
+                        <li key={item.product_id} className="py-3 flex items-center gap-4">
+                          {item.product_image ? (
+                            <img src={item.product_image} alt="" className="w-14 h-14 object-cover bg-zinc-100 shrink-0" />
+                          ) : (
+                            <div className="w-14 h-14 bg-zinc-100 shrink-0" />
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <p className="font-bold text-zinc-900 truncate">{item.product_name}</p>
+                            <p className="text-sm text-zinc-500">{item.quantity} × {formatPrice(item.product_price)}</p>
+                          </div>
+                          <p className="font-bold text-zinc-900 shrink-0">{formatPrice(item.subtotal)}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
                    {/* Customer Info */}
@@ -388,7 +418,9 @@ export default function SellerOrders() {
             </Motion.div>
           </div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body
+      )}
     </CinematicDashboardLayout>
   );
 }

@@ -139,10 +139,10 @@ export default function PureVisualsTemplate() {
               </button>
               <button
                 type="button"
-                onClick={() => {}}
+                onClick={() => navigate('/demo')}
                 className="text-sm font-medium text-black/80 hover:text-black"
               >
-                Get Template
+                Try the demo
               </button>
             </nav>
           </div>
@@ -421,7 +421,7 @@ export default function PureVisualsTemplate() {
             <div className="mt-12 flex flex-wrap items-center justify-center gap-5">
               <button
                 type="button"
-                onClick={() => navigate('/signup')}
+                onClick={() => navigate('/waitlist')}
                 className="rounded-full px-10 py-4 text-[18px] font-semibold text-white transition-opacity hover:opacity-90"
                 style={{ backgroundColor: '#65E4CF' }}
               >
@@ -429,7 +429,7 @@ export default function PureVisualsTemplate() {
               </button>
               <button
                 type="button"
-                onClick={() => navigate('/shop/demo')}
+                onClick={() => navigate('/demo')}
                 className="rounded-full border-2 px-10 py-4 text-[18px] font-semibold transition-colors hover:bg-white/5"
                 style={{ borderColor: '#65E4CF', color: '#65E4CF' }}
               >

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { analyticsService } from '../services/api';
+import useDataRefresh from '../hooks/useDataRefresh';
 import CinematicDashboardLayout from '../layouts/CinematicDashboardLayout';
 import { motion as Motion, useScroll, useTransform } from 'framer-motion';
 
@@ -53,6 +54,10 @@ export default function SellerAnalytics() {
       fetchViewAnalytics();
     }
   }, [viewPeriod]);
+
+  useDataRefresh(() => {
+    if (user?.role === 'seller') fetchAnalytics();
+  });
 
   const fetchAnalytics = async () => {
     try {

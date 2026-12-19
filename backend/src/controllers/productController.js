@@ -482,8 +482,8 @@ const getMyProducts = async (req, res) => {
 
     const result = await db.query(
       `SELECT
-        id, name, description, price, quantity_available,
-        category, image_urls, created_at, updated_at
+        id, name, slug, description, price, quantity_available,
+        category, image_urls, is_active, created_at, updated_at
       FROM products
       WHERE seller_id = $1 AND deleted_at IS NULL
       ORDER BY created_at DESC`,

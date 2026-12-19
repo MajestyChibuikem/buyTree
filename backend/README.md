@@ -83,4 +83,42 @@ CLOUDINARY_API_SECRET=...
 npm run dev      # Start dev server (auto-reload)
 npm start        # Start production server
 npm run migrate  # Run database migrations
+npm test         # Run the test suite (see below)
 ```
+
+## Payments
+
+Checkout prices the cart on the server and saves a **payment intent** before sending the buyer to Paystack. The order is created from that intent once Paystack confirms payment, by whichever arrives first:
+
+- the buyer's browser returning to `/payment/callback` (calls `GET /api/orders/verify/:reference`), or
+- Paystack's **webhook**: set it in the Paystack dashboard (Settings → API Keys & Webhooks) to
+
+  ```
+  https://<your-api-host>/api/payments/paystack/webhook
+  ```
+
+Either path is safe to repeat; an order is created exactly once. If a payment can't be fulfilled (an item sold out while the buyer was paying, or the amount paid doesn't match), the intent is marked `needs_refund` with the reason, instead of being lost. Find those with:
+
+```sql
+SELECT reference, buyer_email, amount_kobo, failure_reason, paid_at
+FROM payment_intents WHERE status = 'needs_refund';
+```
+
+## Waitlist
+
+Migration `024_waitlist.sql` adds the early-access `waitlist` table that the public site writes to directly with Supabase's anon key (see `frontend/README.md`). The anon role may only insert; nobody can read the list except through the dashboard or the service role. To see sign-ups:
+
+```sql
+SELECT created_at, email, name, shop_name, what_they_sell, source FROM waitlist ORDER BY created_at DESC;
+```
+
+## Tests
+
+```bash
+npm test
+```
+
+Runs against a real Postgres 17 with every migration applied, so no database setup is needed: a throwaway server is started automatically (via `embedded-postgres`) and each test file gets its own copy of the migrated database. Paystack is replaced by a local fake; no real payments or emails are made.
+
+To use an existing Postgres instead (e.g. a service container in CI), set `TEST_DATABASE_URL` to a connection string for a user that can create databases.
+

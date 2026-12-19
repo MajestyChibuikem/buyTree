@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { isDemoActive, registerRequestCache } from '../demo/storage';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
 
@@ -9,6 +10,18 @@ const api = axios.create({
     'Content-Type': 'application/json',
   },
 });
+
+// In demo mode ("See How It Works") every request is answered in the browser by
+// demo/demoApi.js, so the demo works with no backend. The demo code is loaded
+// only when demo mode is on.
+const networkAdapter = axios.getAdapter(axios.defaults.adapter);
+api.defaults.adapter = async (config) => {
+  if (isDemoActive()) {
+    const { demoAdapter } = await import('../demo/demoApi');
+    return demoAdapter(config);
+  }
+  return networkAdapter(config);
+};
 
 // Add token to requests if it exists
 api.interceptors.request.use(
@@ -28,7 +41,7 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && !isDemoActive()) {
       // Token expired or invalid
       localStorage.removeItem('token');
       localStorage.removeItem('user');
@@ -58,6 +71,8 @@ const cachedGet = async (url, config = {}) => {
   cache.set(key, { data: response, timestamp: Date.now() });
   return response;
 };
+
+registerRequestCache(() => cache.clear());
 
 // Any mutation clears the global cache so the next GET fetches fresh data
 const mutate = async (method, url, data, config = {}) => {
