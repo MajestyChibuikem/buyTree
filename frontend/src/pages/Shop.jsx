@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { productCache, shopCache } from '../utils/cache';
 import ShopSEO from '../components/SEO/ShopSEO';
+import { brandStyle } from '../utils/brand';
 import ChatWidget from '../components/common/ChatWidget';
 import { motion as Motion, useScroll, useTransform } from 'framer-motion';
 
@@ -187,16 +188,20 @@ export default function Shop() {
   return (
     <>
       <ShopSEO shop={shop} />
-      <div className="min-h-screen bg-white text-zinc-900 font-cinematic selection:bg-cinematic-dark/20">
+      <div className="min-h-screen bg-white text-zinc-900 font-cinematic selection:bg-cinematic-dark/20" style={brandStyle(shop)}>
         
         {/* Navigation - Transparent over hero */}
         <nav className="absolute top-0 left-0 right-0 z-50 px-6 py-6 lg:px-12 flex items-center justify-between pointer-events-none">
           <div className="flex items-center pointer-events-auto">
-            <button onClick={() => navigate('/')} className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-md flex items-center justify-center hover:bg-white/20 transition-colors border border-white/20 text-white">
-              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M12 2C8.13 2 5 5.13 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.87-3.13-7-7-7z"/>
-              </svg>
-            </button>
+            {shop.shop_logo_url ? (
+              <img src={shop.shop_logo_url} alt={`${shop.shop_name} logo`} className="w-12 h-12 rounded-full object-cover bg-white border-2 border-white/40 shadow-lg" />
+            ) : (
+              <button onClick={() => navigate('/')} className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-md flex items-center justify-center hover:bg-white/20 transition-colors border border-white/20 text-white">
+                <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M12 2C8.13 2 5 5.13 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.87-3.13-7-7-7z"/>
+                </svg>
+              </button>
+            )}
           </div>
           
           <div className="flex items-center gap-4 pointer-events-auto">
@@ -261,6 +266,9 @@ export default function Shop() {
            ) : (
              <div className="absolute inset-0 bg-gradient-to-tr from-cinematic-dark to-zinc-900 opacity-80" />
            )}
+           {shop.shop_cover_url && shop.brand_color && (
+             <div className="absolute inset-0 bg-gradient-to-tr from-cinematic-dark/90 via-cinematic-dark/40 to-transparent" />
+           )}
            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
            
            <div className="relative z-10 w-full px-6 lg:px-12 pb-8 lg:pb-16 max-w-7xl mx-auto flex flex-col md:flex-row md:items-end justify-between gap-8">
@@ -322,7 +330,8 @@ export default function Shop() {
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8 mb-16 pb-8 border-b-2 border-zinc-900">
             {/* Category Tabs */}
             <div className="flex gap-8 overflow-x-auto pb-4 lg:pb-0 hide-scrollbar flex-1">
-              {CATEGORIES.map((category) => {
+              {/* Only the categories this shop sells in (every category if it hasn't said). */}
+              {CATEGORIES.filter((c) => c === 'All' || !shop.categories?.length || shop.categories.includes(c)).map((category) => {
                 const isActive = selectedCategory === category;
                 return (
                   <button

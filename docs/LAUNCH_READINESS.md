@@ -126,8 +126,27 @@ Done, with 32 tests (`npm test` in `backend/`) running against a real Postgres b
 - [x] Status changes and delivery confirmations are atomic and safe under double clicks; emails are sent after commit (2.5)
 
 **Before deploying:**
-1. On production, check what the migration runner thinks has been applied: `SELECT name FROM migrations ORDER BY name;`. If 001–021 are all listed, `npm run migrate` will only add 010a–010c, 022 and 023, which are written to be safe on a database that already has those objects. If the table is missing or incomplete (migrations were run by hand in the Supabase SQL editor), don't run `npm run migrate` as-is: record the already-applied names first, or apply 010a–010c, 022 and 023 by hand.
-2. Add the webhook URL in the Paystack dashboard (see `backend/README.md`).
+1. Production records 001–018 in its `migrations` table, so `npm run migrate` will run 010a–010c, 019–021, 022, 023 and 024. All of them are safe whether or not they were already applied by hand (021 was not, and was fixed). A test reproduces exactly this state.
+2. Add the webhook URL in the Paystack dashboard (see `backend/README.md`) once the backend is hosted.
+
+## 8. Demo mode and waitlist (branch `feat/demo-mode`)
+
+The live site has no backend yet, so "See How It Works" and "Launch Your Store" couldn't work. Now:
+
+- **`/demo`** opens a demo shop in the visitor's browser and runs it with the real seller pages. Simulated customers buy, the seller fulfils, buyers confirm and review. See `frontend/README.md`.
+- **`/waitlist`** collects early-access sign-ups into Supabase (migration 024; anon can insert, never read).
+- **The seller dashboard works on phones:** a top bar and slide-out menu below laptop width, and order cards instead of a sideways-scrolling table.
+- **Storefront branding, first pass:** a shop's brand colour drives its storefront accent and its logo shows in the header. The real backend still has no `brand_color` column, no `shop_cover_url` column and no settings page (section 5, "Shop branding settings"; Phase 3).
+
+Real bugs found and fixed along the way (all affect the real app, not just the demo):
+
+- **Sellers couldn't see what was ordered.** The seller order list returned no items, so there was nothing to pack from. It now returns the items (name, price, quantity, photo), and the order popup lists them.
+- **The order popup always showed a ₦0 platform fee** because the API didn't send `platform_fee`. Fixed, along with order notes.
+- **Every product showed "Inactive"** on the seller's products page, because the API didn't send `is_active`. Fixed.
+- **The order popup and the product form opened behind the sidebar** on desktop. They now render above it.
+- **Shop pages listed every category**, even ones the shop doesn't sell. They now list only the shop's own.
+
+Still open, noticed but not fixed: popups don't close with Escape; the seller dashboard's huge headings are tight on small phones; tracking pages still expose the buyer's other orders (3.2, Phase 2).
 
 ## Proposed roadmap
 
@@ -141,7 +160,7 @@ Decide between splitting at payment and holding then paying out. Then build payo
 Replace tracking tokens with random, unguessable ones and stop returning other orders through them. Enforce seller approval everywhere. Remove the test-bank shortcuts. Turn rate limiting on. Stop leaking errors to clients.
 
 **Phase 3: Seller and buyer experience**
-A mobile layout for the seller dashboard. A shop branding settings page and API. Move the 8 remaining pages and 4 components to the cinematic design (payment result page first). Terms and Privacy pages, an admin disputes page, a 404 page, an error boundary. Delivery model, WhatsApp notifications, onboarding.
+A mobile layout for the seller dashboard (first pass done in section 8). A shop branding settings page and API. Move the 8 remaining pages and 4 components to the cinematic design (payment result page first). Terms and Privacy pages, an admin disputes page, a 404 page, an error boundary. Delivery model, WhatsApp notifications, onboarding.
 
 **Phase 4: Performance, observability, AI**
 Split the frontend bundle, add error tracking, then switch on the AI features.

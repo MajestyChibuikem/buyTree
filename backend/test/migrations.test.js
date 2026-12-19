@@ -60,3 +60,29 @@ test('reviews support guest buyers (021 applied on top of 010a)', async () => {
   );
   assert.equal(rows[0].is_nullable, 'YES');
 });
+
+test('the public (anon) role can join the waitlist but never read it', async () => {
+  const client = await pool.connect();
+  const asAnon = async (sql, params) => {
+    await client.query('BEGIN; SET LOCAL ROLE anon');
+    try {
+      return await client.query(sql, params);
+    } finally {
+      await client.query('ROLLBACK');
+    }
+  };
+  const insert = 'INSERT INTO waitlist (email, name, shop_name, source) VALUES ($1, $2, $3, $4)';
+  try {
+    await asAnon(insert, ['ada@example.com', 'Ada', 'Ada Bakes', 'test']);
+    await assert.rejects(asAnon('SELECT * FROM waitlist'), /permission denied/);
+    await assert.rejects(asAnon('DELETE FROM waitlist'), /permission denied/);
+    await assert.rejects(asAnon('UPDATE waitlist SET name = $1', ['x']), /permission denied/);
+    await assert.rejects(asAnon(insert, ['not-an-email', 'A', null, 'test']), /waitlist_email_format/);
+
+    // One entry per email, whatever the capitalisation.
+    await client.query(insert, ['tolu@example.com', 'Tolu', null, 'test']);
+    await assert.rejects(asAnon(insert, ['TOLU@example.com', 'Tolu', null, 'test']), /waitlist_email_lower_key/);
+  } finally {
+    client.release();
+  }
+});

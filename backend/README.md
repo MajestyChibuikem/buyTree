@@ -104,6 +104,14 @@ SELECT reference, buyer_email, amount_kobo, failure_reason, paid_at
 FROM payment_intents WHERE status = 'needs_refund';
 ```
 
+## Waitlist
+
+Migration `024_waitlist.sql` adds the early-access `waitlist` table that the public site writes to directly with Supabase's anon key (see `frontend/README.md`). The anon role may only insert; nobody can read the list except through the dashboard or the service role. To see sign-ups:
+
+```sql
+SELECT created_at, email, name, shop_name, what_they_sell, source FROM waitlist ORDER BY created_at DESC;
+```
+
 ## Tests
 
 ```bash

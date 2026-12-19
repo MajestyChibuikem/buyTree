@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { productService, uploadService, aiService } from '../services/api';
+import useDataRefresh from '../hooks/useDataRefresh';
+import { createPortal } from 'react-dom';
+// Modals render on <body> so they sit above the dashboard sidebar.
 import CinematicDashboardLayout from '../layouts/CinematicDashboardLayout';
 import { motion as Motion, AnimatePresence, useScroll, useTransform } from 'framer-motion';
 import heic2any from 'heic2any';
@@ -51,10 +54,11 @@ export default function SellerProducts() {
   const [aiCatLoading, setAiCatLoading] = useState(false);
 
   useEffect(() => { fetchProducts(); }, []);
+  useDataRefresh(() => fetchProducts({ silent: true }));
 
-  const fetchProducts = async () => {
+  const fetchProducts = async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const res = await productService.getMyProducts();
       setProducts(res.data?.products || res.data || []);
     } catch (err) {
@@ -329,6 +333,7 @@ export default function SellerProducts() {
       </div>
 
       {/* Cinematic Modal for Create/Edit */}
+      {createPortal(
       <AnimatePresence>
         {showForm && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto px-4 py-10">
@@ -540,7 +545,9 @@ export default function SellerProducts() {
             </Motion.div>
           </div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body
+      )}
     </CinematicDashboardLayout>
   );
 }

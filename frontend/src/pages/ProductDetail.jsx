@@ -7,6 +7,7 @@ import ReviewList from '../components/reviews/ReviewList';
 import ReviewForm from '../components/reviews/ReviewForm';
 import ShopSEO from '../components/SEO/ShopSEO';
 import { motion as Motion } from 'framer-motion';
+import { brandStyle } from '../utils/brand';
 
 export default function ProductDetail() {
   const { shopSlug, productSlug } = useParams();
@@ -193,7 +194,7 @@ export default function ProductDetail() {
   return (
     <>
       <ShopSEO shop={shop} product={product} />
-      <div className="min-h-screen bg-white font-cinematic text-zinc-900 pb-20 sm:pb-0">
+      <div className="min-h-screen bg-white font-cinematic text-zinc-900 pb-20 sm:pb-0" style={brandStyle(shop)}>
         
         {/* Cinematic Navbar - Kept per user request, but restyled */}
         <nav className="bg-white border-b border-zinc-100 sticky top-0 z-40">

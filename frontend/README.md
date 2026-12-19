@@ -19,6 +19,8 @@ Think Shopify, not Amazon — there is no central marketplace feed.
 | Route | Who | What |
 |---|---|---|
 | `/` | Everyone | BuyTree home page |
+| `/demo` | Prospective sellers | "See How It Works": set up a demo shop that runs in the browser |
+| `/waitlist` | Prospective sellers | Early-access sign-up ("Launch Your Store") |
 | `/shop/:shopSlug` | Buyers | A seller's branded storefront |
 | `/shop/:shopSlug/product/:productSlug` | Buyers | Product page |
 | `/cart`, `/checkout`, `/payment/callback` | Buyers (guests allowed) | Cart and Paystack checkout |
@@ -37,7 +39,9 @@ src/
   context/      AuthContext, CartContext (per-shop carts), ShopContext (branding)
   layouts/      Cinematic auth and dashboard layouts
   services/     API client
-  utils/        Cache, logger, WhatsApp helpers
+  demo/         Demo mode: in-browser API, demo shop data, simulated customers
+  hooks/        Shared hooks
+  utils/        Cache, logger, WhatsApp helpers, brand colours
 ```
 
 ## Getting Started
@@ -52,9 +56,32 @@ Create a `.env` file:
 ```
 VITE_API_URL=http://localhost:5000/api
 VITE_LOG_LEVEL=debug   # optional
+VITE_SUPABASE_URL=https://<project>.supabase.co   # for the waitlist
+VITE_SUPABASE_ANON_KEY=<public anon key>          # for the waitlist
 ```
 
 Other scripts: `npm run build`, `npm run preview`, `npm run lint`.
+
+## Demo mode
+
+`/demo` lets a visitor open a demo shop (name, brand colour, logo, a starter catalogue) and run it with the real seller pages, without a backend or an account:
+
+- While demo mode is on, `services/api.js` sends every request to `demo/demoApi.js`, which answers the same URLs with the same response shapes from a shop stored in `localStorage`. The demo code is only downloaded when demo mode is on.
+- `demo/engine.js` holds the rules (the same order workflow and 5% fee as the backend) and the simulated customers: orders arrive, buyers confirm delivery after the seller sends the order out, and some leave reviews.
+- Seller pages refresh themselves when demo data changes (`hooks/useDataRefresh.js`).
+- Buying from the demo shop goes through cart, checkout and tracking, with no payment page.
+- Exiting keeps the demo shop so the visitor can continue later; "Start over" deletes it.
+
+Product photos in the starter catalogues come from Unsplash, and each one was checked against the product it shows.
+
+## Waitlist
+
+`/waitlist` writes straight to the `waitlist` table in Supabase (backend migration `024_waitlist.sql`) using the public anon key, so it works before the backend is hosted. That role can only add rows; read the list in the Supabase dashboard. To turn it on:
+
+1. Apply `backend/src/migrations/024_waitlist.sql` (with `npm run migrate`, or paste it into the Supabase SQL editor).
+2. In Vercel, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (Supabase → Project Settings → API) and redeploy.
+
+Until then the form says the waitlist isn't connected yet.
 
 ## Deployment
 
