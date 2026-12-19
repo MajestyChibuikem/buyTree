@@ -28,6 +28,7 @@ import AdminAnalytics from './pages/AdminAnalytics';
 import SellerProducts from './pages/SellerProducts';
 import PureVisualsTemplate from './pages/PureVisualsTemplate';
 import { isDemoActive } from './demo/storage';
+import ScrollToTop from './components/common/ScrollToTop';
 
 // Demo and waitlist pages are loaded on demand to keep the main bundle small.
 const DemoStart = lazy(() => import('./pages/DemoStart'));
@@ -57,6 +58,7 @@ function SmartFallback() {
 function App() {
   return (
     <Router>
+      <ScrollToTop />
       <AuthProvider>
         <ShopContextProvider>
           <CartProvider>

@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion as Motion, useScroll, useTransform } from 'framer-motion';
-import Lenis from 'lenis';
+import useSmoothScroll from '../hooks/useSmoothScroll';
 
 const brand = 'BUYTREE';
 
@@ -32,19 +32,7 @@ export default function PureVisualsTemplate() {
   const heroRef = useRef(null);
 
   // Lenis smooth scroll — smooths the actual browser scroll position
-  useEffect(() => {
-    const lenis = new Lenis({
-      duration: 1.4,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      smoothWheel: true,
-    });
-    function raf(time) {
-      lenis.raf(time);
-      requestAnimationFrame(raf);
-    }
-    requestAnimationFrame(raf);
-    return () => lenis.destroy();
-  }, []);
+  useSmoothScroll(1.4);
 
   const { scrollYProgress: heroProgress } = useScroll({
     target: heroRef,

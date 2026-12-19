@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
-import Lenis from 'lenis';
+import useSmoothScroll from '../hooks/useSmoothScroll';
 import { useAuth } from '../context/AuthContext';
 
 const DESKTOP_QUERY = '(min-width: 1024px)';
@@ -40,20 +40,8 @@ export default function CinematicDashboardLayout({ children }) {
     }
   }, [user, refreshUser]);
 
-  // Initialize Lenis for buttery smooth scrolling across the dashboard
-  useEffect(() => {
-    const lenis = new Lenis({
-      duration: 1.2,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      smoothWheel: true,
-    });
-    function raf(time) {
-      lenis.raf(time);
-      requestAnimationFrame(raf);
-    }
-    requestAnimationFrame(raf);
-    return () => lenis.destroy();
-  }, []);
+  // Lenis for buttery smooth scrolling across the dashboard
+  useSmoothScroll(1.2);
 
   const navItems = [
     { id: 'dashboard', label: 'Overview', path: '/seller/dashboard', icon: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6' },
