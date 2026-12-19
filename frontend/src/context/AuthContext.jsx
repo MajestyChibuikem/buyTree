@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { authService } from '../services/api';
+import { isDemoActive, exitDemo } from '../demo/storage';
 
 const AuthContext = createContext(null);
 
@@ -92,6 +93,12 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
+    // Signing out of the demo leaves demo mode (the demo shop is kept for later).
+    if (isDemoActive()) {
+      exitDemo();
+      window.location.assign('/demo');
+      return;
+    }
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     setUser(null);

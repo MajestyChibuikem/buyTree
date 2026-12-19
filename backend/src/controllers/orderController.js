@@ -203,13 +203,26 @@ const getSellerOrders = async (req, res) => {
 
     const result = await db.query(
       `SELECT
-        o.id, o.order_number, o.total_amount, o.seller_amount, o.status, o.payment_status,
-        o.delivery_name, o.delivery_phone, o.delivery_address,
+        o.id, o.order_number, o.total_amount, o.platform_fee, o.seller_amount, o.status, o.payment_status,
+        o.delivery_name, o.delivery_phone, o.delivery_address, o.notes,
         o.estimated_delivery_date, o.created_at,
         COALESCE(u.first_name, o.delivery_name) AS first_name,
         COALESCE(u.last_name, '') AS last_name,
         COALESCE(u.email, o.buyer_email) AS email,
-        (o.buyer_id IS NULL) AS is_guest
+        (o.buyer_id IS NULL) AS is_guest,
+        COALESCE((
+          SELECT json_agg(json_build_object(
+                   'product_id', oi.product_id,
+                   'product_name', oi.product_name,
+                   'product_price', oi.product_price,
+                   'product_image', p.image_urls[1],
+                   'quantity', oi.quantity,
+                   'subtotal', oi.subtotal
+                 ) ORDER BY oi.id)
+          FROM order_items oi
+          LEFT JOIN products p ON p.id = oi.product_id
+          WHERE oi.order_id = o.id
+        ), '[]'::json) AS items
       FROM orders o
       LEFT JOIN users u ON o.buyer_id = u.id
       WHERE o.seller_id = $1 AND o.payment_status = 'paid'

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { orderService, analyticsService, sellerService } from '../services/api';
+import useDataRefresh from '../hooks/useDataRefresh';
 import CinematicDashboardLayout from '../layouts/CinematicDashboardLayout';
 import { motion as Motion, useScroll, useTransform } from 'framer-motion';
 
@@ -30,6 +31,8 @@ export default function SellerDashboard() {
   const [dashboardData, setDashboardData] = useState(null);
   const [analyticsData, setAnalyticsData] = useState(null);
   const [sellerProfile, setSellerProfile] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+  useDataRefresh(() => setRefreshKey((k) => k + 1));
 
   useEffect(() => {
     const fetchDashboardData = async () => {
@@ -50,7 +53,7 @@ export default function SellerDashboard() {
       }
     };
     fetchDashboardData();
-  }, []);
+  }, [refreshKey]);
 
   const formatPrice = (price) => {
     return new Intl.NumberFormat('en-NG', {

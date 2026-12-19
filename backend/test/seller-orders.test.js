@@ -62,6 +62,26 @@ describe('sellers see guest orders', () => {
     assert.equal(m.is_guest, false);
   });
 
+  test('order list says what to pack and what the seller earns', async () => {
+    const res = await t.request('GET', '/api/orders/seller/orders', { token: sellerToken });
+    const g = res.body.data.find((o) => o.order_number === guestOrder.orderNumber);
+    assert.deepEqual(
+      g.items.map((i) => ({ product_id: i.product_id, quantity: i.quantity, subtotal: Number(i.subtotal) })),
+      [{ product_id: product.id, quantity: 1, subtotal: 5000 }]
+    );
+    assert.equal(g.items[0].product_name, product.name);
+    assert.equal(Number(g.total_amount), 5000);
+    assert.equal(Number(g.platform_fee), 250);
+    assert.equal(Number(g.seller_amount), 4750);
+  });
+
+  test("seller's product list says each product is active", async () => {
+    const res = await t.request('GET', '/api/products/my/products', { token: sellerToken });
+    assert.equal(res.status, 200);
+    const mine = res.body.data.products.find((p) => p.id === product.id);
+    assert.equal(mine.is_active, true);
+  });
+
   test('paginated list includes guests, and the total matches the search', async () => {
     const all = await t.request('GET', '/api/orders/seller/orders/all', { token: sellerToken });
     assert.equal(all.status, 200);

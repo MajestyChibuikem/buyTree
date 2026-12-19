@@ -9,7 +9,8 @@ export default {
       colors: {
         cinematic: {
           light: '#65E4CF',
-          dark: '#056363',
+          // Defaults to BuyTree teal; a shop's storefront sets --brand-dark to its own colour.
+          dark: 'rgb(var(--brand-dark, 5 99 99) / <alpha-value>)',
           bgLight: '#e4e4e7',
           bgDark: '#09090b',
         }
