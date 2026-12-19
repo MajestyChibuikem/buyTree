@@ -2,7 +2,7 @@
 
 White-label e-commerce infrastructure for sellers in Nigeria. BuyTree gives each seller their own branded storefront — their logo, their colors, their link — powered entirely by BuyTree behind the scenes.
 
-This is not a marketplace. There is no public product feed or central discovery page. Each seller gets an independent store at a custom link (e.g. `buytree.ng/store/shopname`) that they share directly with their own customers. BuyTree is the invisible infrastructure: payments, order management, analytics, and dispute resolution.
+This is not a marketplace. There is no public product feed or central discovery page. Each seller gets an independent store at a custom link (e.g. `buytree.ng/shop/shopname`) that they share directly with their own customers. BuyTree is the invisible infrastructure: payments, order management, analytics, and dispute resolution.
 
 Think Shopify, not Amazon.
 
@@ -10,7 +10,7 @@ Think Shopify, not Amazon.
 
 - A branded storefront (custom logo, background color, shop name)
 - A dedicated store link matching their brand name
-- Product and inventory management
+- Product and inventory management (with in-browser HEIC → JPEG conversion for iPhone photos)
 - Order tracking and fulfillment tools
 - Paystack-powered payments with automatic payout (T+1 after delivery)
 - Analytics and revenue tracking
@@ -19,8 +19,11 @@ Think Shopify, not Amazon.
 ## What Buyers Experience
 
 - A seller-branded shopping experience — BuyTree branding is minimal/invisible
+- **Guest checkout** — no account needed to buy
 - Cart, checkout, and payment via Paystack
-- Order tracking: Paid → Ready for Pickup → In Transit → Delivered
+- Order tracking via a secure tracking link, plus an order lookup page at `/orders`
+- Order status: Paid → Ready for Pickup → In Transit → Delivered
+- Reviews left straight from the order page (guests included)
 - 48-hour dispute window after delivery confirmation
 - Minimum order value: ₦4,000
 
@@ -30,61 +33,76 @@ Think Shopify, not Amazon.
 - Sellers must be approved by a BuyTree admin before going live
 - Sellers are paid out T+1 after the buyer confirms delivery
 
-## Screenshots
-
-### Homepage
-![Homepage](Buytree/HomePage.png)
-
-### User Experience
-
-#### Product Details
-![Product Specifications](Buytree/user-productSpecs.png)
-
-#### Checkout Process
-![Checkout](Buytree/user-checkout.png)
-![Delivery Details](Buytree/user-deliveryDetails.png)
-![Payment Confirmation](Buytree/user-paid.png)
-
-#### Order Tracking
-![User Orders](Buytree/user-orders.png)
-
-### Seller Dashboard
-
-#### Dashboard Overview
-![Seller Dashboard](Buytree/Seller-dashboard.png)
-
-#### Order Management
-![Seller Orders](Buytree/seller-orders.png)
-
-### Analytics
-
-#### Analytics Overview
-![Analytics Dashboard](Buytree/Analytics.png)
-
-#### Revenue Tracking
-![Revenue Analytics](Buytree/Analytics-revenue.png)
-
-#### Top Products
-![Top Products](Buytree/Analytics-topProducts.png)
-
-#### Recent Orders
-![Recent Orders](Buytree/analytics-recentOrders.png)
-
-## Documentation
-
-- [Technical Documentation](documentation/TechicalDoc.md)
-- [API Documentation](documentation/API_DOCUMENTATION.md)
-- [Testing Guide](TESTING_GUIDE.md)
-- [Setup Troubleshooting](SETUP_TROUBLESHOOTING.md)
-
 ## Tech Stack
 
-- **Frontend**: React 19 + Vite + Tailwind CSS + Material-UI
+- **Frontend**: React 19 + Vite + Tailwind CSS + Framer Motion + Lenis
 - **Backend**: Node.js + Express
-- **Database**: PostgreSQL (Supabase)
+- **Database**: PostgreSQL (Supabase, with row-level security)
 - **Payments**: Paystack
-- **Image Storage**: Cloudinary
-- **Email**: Resend
+- **Image storage**: Cloudinary
+- **Email**: Nodemailer (SMTP)
+- **AI (in progress)**: Claude API via `@anthropic-ai/sdk` — see [AI_FEATURES.md](AI_FEATURES.md)
+
+## Repository Layout
+
+```
+backend/    Express API (src/), SQL migrations (src/migrations/), seed scripts
+frontend/   React app (Vite)
+docs/       Architecture, analytics and design-system notes
+```
+
+## Local Setup
+
+### Backend
+
+```bash
+cd backend
+npm install
+npm run migrate   # runs backend/src/migrations in order
+npm run dev
+```
+
+Environment variables (`backend/.env`):
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | Postgres connection string |
+| `JWT_SECRET` | Auth token signing |
+| `PAYSTACK_SECRET_KEY` | Payments |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Image uploads |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Outgoing email |
+| `FRONTEND_URL` | CORS and links in emails |
+| `ANTHROPIC_API_KEY` | AI features (optional) |
+| `PORT`, `NODE_ENV`, `LOG_LEVEL` | Server config |
+
+### Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Environment variables (`frontend/.env`): `VITE_API_URL` (backend base URL), `VITE_LOG_LEVEL` (optional).
+
+## Deployment
+
+- Backend: Railway (`backend/railway.json`)
+- Frontend: Vercel (`frontend/vercel.json`). The frontend is also mirrored to a public repo with:
+
+  ```bash
+  git subtree push --prefix=frontend public main
+  ```
+
+## Further Reading
+
+- [Technical architecture](docs/TECHNICAL_ARCHITECTURE.md)
+- [Admin system](ADMIN_SYSTEM.md)
+- [Security](SECURITY.md)
+- [Logging](LOGGING.md)
+- [AI features plan](AI_FEATURES.md)
+- [Design language](CINEMATIC-DESIGN-LANGUAGE.md)
+- [Engineering wins](ENGINEERING_WINS.md)
 
 ## License
 

@@ -4,8 +4,6 @@ import { ShopContextProvider } from './context/ShopContext';
 import { CartProvider } from './context/CartContext';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import Landing from './pages/Landing';
-import ComingSoon from './pages/ComingSoon';
-// import StoreBrowsing from './pages/StoreBrowsing'; // V2 Feature - Marketplace browsing
 import Login from './pages/Login';
 import Signup from './pages/Signup';
 import ForgotPassword from './pages/ForgotPassword';
@@ -14,9 +12,7 @@ import BecomeSeller from './pages/BecomeSeller';
 import SellerDashboard from './pages/SellerDashboard';
 import SellerAnalytics from './pages/SellerAnalytics';
 import Shop from './pages/Shop';
-import Products from './pages/Products';
 import ProductDetail from './pages/ProductDetail';
-import SearchResults from './pages/SearchResults';
 import Cart from './pages/Cart';
 import Checkout from './pages/Checkout';
 import PaymentCallback from './pages/PaymentCallback';
@@ -74,11 +70,6 @@ function App() {
           <Route path="/orders/track/:trackingToken" element={<OrderDetail />} />
           {/* Orders - public guest dashboard & lookup */}
           <Route path="/orders" element={<Orders />} />
-          {/* V2 Features - Commented out for v1 (store-centric focus) */}
-          {/* <Route path="/products" element={<Products />} /> */}
-          {/* <Route path="/products/:id" element={<ProductDetail />} /> */}
-          {/* <Route path="/search" element={<SearchResults />} /> */}
-          {/* <Route path="/browse" element={<ProtectedRoute><StoreBrowsing /></ProtectedRoute>} /> */}
 
           {/* Home page */}
           <Route path="/" element={<PureVisualsTemplate />} />
