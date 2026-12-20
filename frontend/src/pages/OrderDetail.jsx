@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import useEscapeKey from '../hooks/useEscapeKey';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { orderService } from '../services/api';
@@ -16,8 +17,8 @@ export default function OrderDetail() {
   const [confirming, setConfirming] = useState(false);
   const [rating, setRating] = useState(5);
   const [feedback, setFeedback] = useState('');
-  const [orderHistory, setOrderHistory] = useState([]);
   const [activeReviewItemId, setActiveReviewItemId] = useState(null);
+  useEscapeKey(showConfirmModal && !confirming, () => setShowConfirmModal(false));
 
   useEffect(() => {
     fetchOrderDetails();
@@ -31,13 +32,7 @@ export default function OrderDetail() {
         ? await orderService.getOrderByTrackingToken(trackingToken)
         : await orderService.getOrderDetails(orderId);
       
-      if (trackingToken) {
-        setOrder(response.data.order);
-        setOrderHistory(response.data.history || []);
-      } else {
-        setOrder(response.data);
-        setOrderHistory([]);
-      }
+      setOrder(trackingToken ? response.data.order : response.data);
     } catch (error) {
       console.error('Failed to fetch order:', error);
       setError(error.response?.data?.message || 'Failed to load order details');
@@ -184,18 +179,18 @@ export default function OrderDetail() {
             
             {/* Status Timeline */}
             {order.status !== 'cancelled' && (
-              <div className="bg-zinc-50 border border-zinc-200 p-8">
+              <div className="bg-zinc-50 border border-zinc-200 p-5 sm:p-8">
                 <h2 className="text-xl font-black uppercase tracking-widest text-zinc-900 mb-8 border-b border-zinc-200 pb-4">Tracking Status</h2>
                 
                 <div className="relative">
                   <div className="absolute top-3 left-3 right-3 h-0.5 bg-zinc-200" />
-                  <div className="relative flex justify-between">
+                  <div className="relative flex justify-between gap-2">
                     {statusSteps.map((step, index) => (
                       <div key={step.key} className="flex flex-col items-center">
                         <div className={`w-6 h-6 rounded-full border-2 bg-zinc-50 z-10 transition-colors ${
                           step.completed ? 'border-zinc-900 bg-zinc-900' : 'border-zinc-300'
                         }`} />
-                        <p className={`mt-4 text-[10px] font-bold uppercase tracking-widest transition-colors text-center ${
+                        <p className={`mt-4 text-[9px] sm:text-[10px] font-bold uppercase tracking-wide sm:tracking-widest transition-colors text-center ${
                           step.completed ? 'text-zinc-900' : 'text-zinc-400'
                         }`}>
                           {step.label}
@@ -381,44 +376,6 @@ export default function OrderDetail() {
                 </button>
               </div>
             </div>
-
-            {/* Recent Orders History block */}
-            {orderHistory.length > 1 && (
-              <div className="bg-zinc-50 p-8 border border-zinc-100">
-                <h2 className="text-sm font-black uppercase tracking-widest text-zinc-950 mb-6 border-b border-zinc-200 pb-4">
-                  Associated Orders
-                </h2>
-                <div className="space-y-4">
-                  {orderHistory.map((histOrder) => (
-                    <button
-                      key={histOrder.id}
-                      onClick={() => navigate(`/orders/track/${histOrder.tracking_token}`)}
-                      className={`w-full text-left p-4 border transition-colors flex flex-col gap-2 ${
-                        histOrder.id === order.id
-                          ? 'border-zinc-900 bg-white'
-                          : 'border-zinc-200 bg-zinc-50 hover:bg-white hover:border-zinc-400'
-                      }`}
-                    >
-                      <div className="flex justify-between items-center">
-                        <span className="font-mono font-bold text-xs text-zinc-900">
-                          {histOrder.order_number}
-                        </span>
-                        <span className="text-[9px] font-black uppercase tracking-widest text-zinc-500">
-                          {histOrder.status}
-                        </span>
-                      </div>
-                      <div className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider">
-                        {histOrder.shop_name}
-                      </div>
-                      <div className="text-[10px] text-zinc-400">
-                        {new Date(histOrder.created_at).toLocaleDateString()} • {formatPrice(histOrder.total_amount)}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
           </div>
         </div>
       </div>

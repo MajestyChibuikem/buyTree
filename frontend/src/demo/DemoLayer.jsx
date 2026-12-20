@@ -3,6 +3,7 @@
 // Loaded lazily from App.jsx, and only while demo mode is on.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import useEscapeKey from '../hooks/useEscapeKey';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion as Motion } from 'framer-motion';
 import {
@@ -93,6 +94,7 @@ function Notices({ notices, onDismiss, onAction }) {
 
 function DemoMenu({ shop }) {
   const [open, setOpen] = useState(false);
+  useEscapeKey(open, () => setOpen(false));
   const navigate = useNavigate();
   const location = useLocation();
   const onShop = location.pathname.startsWith('/shop/') || ['/cart', '/checkout'].includes(location.pathname);

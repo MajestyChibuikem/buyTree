@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import useEscapeKey from '../hooks/useEscapeKey';
 import { useAuth } from '../context/AuthContext';
 import { orderService } from '../services/api';
 import useDataRefresh from '../hooks/useDataRefresh';
@@ -33,6 +34,7 @@ export default function SellerOrders() {
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  useEscapeKey(showDetailModal && !updatingStatus, () => setShowDetailModal(false));
 
   useEffect(() => {
     fetchOrders();
@@ -160,7 +162,7 @@ export default function SellerOrders() {
             </Motion.p>
             <Motion.h1 
               initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, delay: 0.1 }}
-              className="text-[64px] sm:text-[96px] md:text-[140px] font-black tracking-tighter leading-[0.9] text-cinematic-dark break-words"
+              className="text-[clamp(2.75rem,15vw,4rem)] sm:text-[96px] md:text-[140px] font-black tracking-tighter leading-[0.9] text-cinematic-dark break-words"
             >
               Orders
             </Motion.h1>
@@ -178,17 +180,17 @@ export default function SellerOrders() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-16">
              <div className="border-t-2 border-zinc-900 pt-8">
                  <p className="text-zinc-500 font-bold tracking-[0.2em] uppercase text-xs mb-4">Total Earnings</p>
-                 <p className="text-5xl font-black text-zinc-900">{formatPrice(totalEarnings)}</p>
+                 <p className="text-[clamp(2rem,9vw,3rem)] sm:text-5xl font-black text-zinc-900">{formatPrice(totalEarnings)}</p>
                  <p className="text-xs text-zinc-400 font-medium mt-4">Your 95% share</p>
              </div>
              <div className="border-t-2 border-zinc-900 pt-8">
                  <p className="text-zinc-500 font-bold tracking-[0.2em] uppercase text-xs mb-4">Pending Orders</p>
-                 <p className="text-5xl font-black text-yellow-600">{pendingOrdersCount}</p>
+                 <p className="text-[clamp(2rem,9vw,3rem)] sm:text-5xl font-black text-yellow-600">{pendingOrdersCount}</p>
                  <p className="text-xs text-zinc-400 font-medium mt-4">Action required</p>
              </div>
              <div className="border-t-2 border-zinc-900 pt-8">
                  <p className="text-zinc-500 font-bold tracking-[0.2em] uppercase text-xs mb-4">Processing</p>
-                 <p className="text-5xl font-black text-blue-600">{processingOrdersCount}</p>
+                 <p className="text-[clamp(2rem,9vw,3rem)] sm:text-5xl font-black text-blue-600">{processingOrdersCount}</p>
                  <p className="text-xs text-zinc-400 font-medium mt-4">Currently fulfilling</p>
              </div>
           </div>

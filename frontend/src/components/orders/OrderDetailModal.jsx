@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import useEscapeKey from '../../hooks/useEscapeKey';
 import { orderService } from '../../services/api';
 import OrderStatusWorkflow from './OrderStatusWorkflow';
 
@@ -12,6 +13,7 @@ const OrderDetailModal = ({
   openWhatsApp
 }) => {
   const [updating, setUpdating] = useState(false);
+  useEscapeKey(!updating, onClose);
   const [selectedStatus, setSelectedStatus] = useState(order.status);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');

@@ -42,8 +42,8 @@ Not ready, and the gap is not polish. **The path money takes through the system 
 
 | # | Problem | Where |
 |---|---|---|
-| 3.1 | The tracking token contains the buyer's email, scrambled with a key written into the code (`'buytree_secret'`). Anyone who has seen the code can read the email back out. | `orderController.js:5-23` |
-| 3.2 | One tracking link shows the buyer's **whole order history across every shop**, including the tracking token of each order. Whoever holds one link can confirm delivery on (which releases the payout) or open a dispute against any of that buyer's orders. | `getOrderByTrackingToken` |
+| 3.1 | The tracking token contains the buyer's email, scrambled with a key written into the code (`'buytree_secret'`). Anyone who has seen the code can read the email back out. **New links fixed:** they are now `BT-` plus 32 random hex characters with no email. Links already sent out still contain it and keep working. | `utils/trackingToken.js` |
+| 3.2 | One tracking link shows the buyer's **whole order history across every shop**, including the tracking token of each order. Whoever holds one link can confirm delivery on (which releases the payout) or open a dispute against any of that buyer's orders. **Fixed:** a link returns only its own order (`test/tracking.test.js`). | `getOrderByTrackingToken` |
 | 3.3 | Rate limiting is turned off, including on public endpoints: order creation, tracking, guest reviews, and AI chat (which costs money per message) | `app.js:23` |
 | 3.4 | Raw `error.message` is sent back to clients in nearly every handler | everywhere |
 | 3.5 | The login token is stored in `localStorage`, lasts 7 days, and can't be revoked | `AuthContext.jsx`, `authController.js:7` |
@@ -146,7 +146,11 @@ Real bugs found and fixed along the way (all affect the real app, not just the d
 - **The order popup and the product form opened behind the sidebar** on desktop. They now render above it.
 - **Shop pages listed every category**, even ones the shop doesn't sell. They now list only the shop's own.
 
-Still open, noticed but not fixed: popups don't close with Escape; the seller dashboard's huge headings are tight on small phones; tracking pages still expose the buyer's other orders (3.2, Phase 2).
+Fixed afterwards (branch `fix/tracking-popups-headings`):
+
+- **Tracking links no longer expose the buyer's other orders** (3.2), and new links no longer carry the buyer's email (3.1).
+- **Popups and menus close with Escape:** the order popup, the product form, the delivery and share popups, the admin action popup, the phone menu and the demo menu. They don't close while a save is in progress.
+- **Big figures fit small phones.** An amount like ₦12,450,000 used to break across two lines in the middle of the number, and "Products" was close to splitting. The large figures and headings now scale with the screen width below 640px. The tracking steps no longer run together on phones.
 
 ## Proposed roadmap
 
@@ -157,7 +161,7 @@ Set up a test harness. Use real transactions (`pool.connect()` with one client p
 Decide between splitting at payment and holding then paying out. Then build payouts, refunds, the 48-hour window, payout holds during disputes, and the admin dispute screen. Only the buyer or the window running out may mark an order delivered.
 
 **Phase 2: Trust and security**
-Replace tracking tokens with random, unguessable ones and stop returning other orders through them. Enforce seller approval everywhere. Remove the test-bank shortcuts. Turn rate limiting on. Stop leaking errors to clients.
+~~Replace tracking tokens with random, unguessable ones and stop returning other orders through them~~ (done for new links). Enforce seller approval everywhere. Remove the test-bank shortcuts. Turn rate limiting on. Stop leaking errors to clients.
 
 **Phase 3: Seller and buyer experience**
 A mobile layout for the seller dashboard (first pass done in section 8). A shop branding settings page and API. Move the 8 remaining pages and 4 components to the cinematic design (payment result page first). Terms and Privacy pages, an admin disputes page, a 404 page, an error boundary. Delivery model, WhatsApp notifications, onboarding.

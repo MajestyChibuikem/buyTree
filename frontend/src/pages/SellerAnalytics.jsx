@@ -147,7 +147,7 @@ export default function SellerAnalytics() {
             initial={{ opacity: 0, y: 40 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
-            className="text-[64px] sm:text-[96px] md:text-[140px] font-black tracking-tighter leading-[0.9] text-zinc-900 break-words"
+            className="text-[clamp(2.25rem,11vw,4rem)] sm:text-[96px] md:text-[140px] font-black tracking-tighter leading-[0.9] text-zinc-900 break-words"
           >
             {formatPrice(parseFloat(overview?.total_revenue) || 0)}
           </Motion.h1>
@@ -172,7 +172,7 @@ export default function SellerAnalytics() {
         <FadeInScroll className="grid grid-cols-1 lg:grid-cols-12 gap-16 lg:gap-24 py-24 md:py-32 border-b border-zinc-200">
           {/* Left Col: Chart */}
           <div className="lg:col-span-8">
-            <h2 className="text-4xl font-extrabold tracking-tight text-zinc-900 mb-16">Revenue Flow</h2>
+            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-zinc-900 mb-10 sm:mb-16">Revenue Flow</h2>
             <div className="space-y-4 max-h-[400px] overflow-y-auto pr-4">
               {revenue_by_day?.length > 0 ? revenue_by_day.slice().reverse().map((day, i) => {
                 const val = parseFloat(day.revenue) || 0;
@@ -200,15 +200,15 @@ export default function SellerAnalytics() {
              <div className="flex-1 flex flex-col justify-between">
                 <div className="py-8 border-t border-zinc-200">
                    <p className="text-zinc-500 font-bold tracking-[0.2em] uppercase text-xs mb-3">Total Orders</p>
-                   <p className="text-5xl font-black text-zinc-900">{overview?.total_orders || 0}</p>
+                   <p className="text-[clamp(2rem,9vw,3rem)] sm:text-5xl font-black text-zinc-900">{overview?.total_orders || 0}</p>
                 </div>
                 <div className="py-8 border-t border-zinc-200">
                    <p className="text-zinc-500 font-bold tracking-[0.2em] uppercase text-xs mb-3">Avg. Order Value</p>
-                   <p className="text-5xl font-black text-zinc-900">{formatPrice(parseFloat(overview?.average_order_value) || 0)}</p>
+                   <p className="text-[clamp(2rem,9vw,3rem)] sm:text-5xl font-black text-zinc-900">{formatPrice(parseFloat(overview?.average_order_value) || 0)}</p>
                 </div>
                 <div className="py-8 border-t border-zinc-200">
                    <p className="text-zinc-500 font-bold tracking-[0.2em] uppercase text-xs mb-3">Pending Orders</p>
-                   <p className="text-5xl font-black text-cinematic-dark">{overview?.pending_orders || 0}</p>
+                   <p className="text-[clamp(2rem,9vw,3rem)] sm:text-5xl font-black text-cinematic-dark">{overview?.pending_orders || 0}</p>
                 </div>
              </div>
           </div>
@@ -219,7 +219,7 @@ export default function SellerAnalytics() {
           <FadeInScroll>
             <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-24 gap-8">
               <div>
-                <h2 className="text-5xl sm:text-6xl font-black tracking-tight mb-4 text-cinematic-dark">Catalog Insights</h2>
+                <h2 className="text-4xl sm:text-6xl font-black tracking-tight mb-4 text-cinematic-dark">Catalog Insights</h2>
                 <p className="text-zinc-500 text-xl font-light">Performance metrics for your products.</p>
               </div>
               <div className="relative">
@@ -246,13 +246,13 @@ export default function SellerAnalytics() {
                 <div className="lg:col-span-5">
                   <div className="mb-16">
                     <p className="text-zinc-500 font-bold tracking-[0.2em] uppercase text-xs mb-6">Views (Last {viewPeriod} Days)</p>
-                    <p className="text-[80px] sm:text-[100px] font-black text-cinematic-dark leading-[0.9] tracking-tighter break-words">
+                    <p className="text-[clamp(3rem,18vw,5rem)] sm:text-[100px] font-black text-cinematic-dark leading-[0.9] tracking-tighter break-words">
                       {viewAnalytics.periodViews?.toLocaleString() || 0}
                     </p>
                   </div>
                   <div>
                     <p className="text-zinc-500 font-bold tracking-[0.2em] uppercase text-xs mb-6">All Time Views</p>
-                    <p className="text-5xl font-black text-zinc-900">
+                    <p className="text-[clamp(2rem,9vw,3rem)] sm:text-5xl font-black text-zinc-900">
                       {viewAnalytics.totalViews?.toLocaleString() || 0}
                     </p>
                   </div>
@@ -296,7 +296,7 @@ export default function SellerAnalytics() {
         {/* TOP SELLING & LOW STOCK (Editorial List Format) */}
         <FadeInScroll className="grid grid-cols-1 lg:grid-cols-2 gap-24 py-24 border-b border-zinc-200">
           <div>
-            <h3 className="text-4xl font-extrabold tracking-tight text-zinc-900 mb-12">Top Sellers</h3>
+            <h3 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-zinc-900 mb-8 sm:mb-12">Top Sellers</h3>
             {top_products && top_products.length > 0 ? (
               <div className="flex flex-col border-t border-zinc-900">
                 {top_products.slice(0, 5).map((product) => (
@@ -318,7 +318,7 @@ export default function SellerAnalytics() {
           </div>
 
           <div>
-            <h3 className="text-4xl font-extrabold tracking-tight text-zinc-900 mb-12">Low Stock Alerts</h3>
+            <h3 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-zinc-900 mb-8 sm:mb-12">Low Stock Alerts</h3>
             {low_stock_products && low_stock_products.length > 0 ? (
               <div className="flex flex-col border-t border-zinc-900">
                 {low_stock_products.map((product) => (
@@ -344,7 +344,7 @@ export default function SellerAnalytics() {
         {/* RECENT ORDERS (Clean, Borderless Typography Layout) */}
         <FadeInScroll className="py-24">
           <div className="flex justify-between items-end mb-16">
-             <h2 className="text-5xl font-extrabold tracking-tight text-zinc-900">Recent Orders</h2>
+             <h2 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-zinc-900">Recent Orders</h2>
              <button onClick={() => navigate('/seller/orders')} className="hidden md:block text-cinematic-dark font-bold tracking-widest uppercase text-sm hover:opacity-70 transition-opacity">
                View Complete History →
              </button>
