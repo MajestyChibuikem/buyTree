@@ -75,6 +75,7 @@ PAYSTACK_PUBLIC_KEY=pk_test_...
 CLOUDINARY_CLOUD_NAME=...
 CLOUDINARY_API_KEY=...
 CLOUDINARY_API_SECRET=...
+TRUST_PROXY=1                          # When hosted behind a proxy (Render, Railway, Fly…); see Rate limits
 ```
 
 ## Scripts
@@ -103,6 +104,30 @@ Either path is safe to repeat; an order is created exactly once. If a payment ca
 SELECT reference, buyer_email, amount_kobo, failure_reason, paid_at
 FROM payment_intents WHERE status = 'needs_refund';
 ```
+
+## Rate limits
+
+Defined in `src/middleware/rateLimits.js`. Every `/api` request counts towards a general limit per IP address; the endpoints below have tighter ones. A refused request gets status `429`, a `Retry-After` header, and the usual `{ success: false, message }` body, which the frontend shows.
+
+| What | Limit | Counted per |
+|---|---|---|
+| Any API request | 600 per 15 min | IP |
+| Failed logins | 30 per 15 min, and 10 per 15 min for one email | IP, email |
+| Signups | 10 per hour | IP |
+| Password reset emails | 10 per hour, and 3 per hour for one email | IP, email |
+| Reset token checks and resets | 20 per 15 min | IP |
+| Starting a checkout | 20 per 15 min | IP |
+| Viewing a tracking link | 120 per 15 min | IP |
+| Confirming delivery or opening a dispute by tracking link | 10 per 15 min | IP |
+| Posting a review | 20 per hour | IP |
+| Image uploads | 100 per hour | account |
+| AI features | 10 per minute, and 200 per day | account |
+
+Paystack's webhook and `/api/health` are never limited. Successful logins don't count, so only guessing uses up the login allowance.
+
+**Set `TRUST_PROXY` when you deploy.** Behind a hosting proxy every request seems to come from the proxy, so without it all users share one allowance (and the server logs `ERR_ERL_UNEXPECTED_X_FORWARDED_FOR`). Set it to the number of proxies in front of the app, which is `1` on Render, Railway, Fly and Heroku. Don't set it if nothing is in front of the app: clients could then fake their address.
+
+Many Nigerian mobile users share one public IP, so the IP limits are generous; account-based limits do the tight work. Counts are kept in memory, so they reset on restart and aren't shared between server instances. If you run more than one instance, give the limiters a shared store (Redis or Postgres) first. `RATE_LIMITS=off` switches them off outside production; the test suite uses it.
 
 ## Waitlist
 

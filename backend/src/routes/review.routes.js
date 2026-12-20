@@ -11,10 +11,11 @@ const {
   getReviewableProducts,
 } = require('../controllers/reviewController');
 const { authenticateToken, authenticateTokenOptional } = require('../middleware/auth');
+const { limits } = require('../middleware/rateLimits');
 
 // Public routes
 router.get('/product/:productId', getProductReviews); // Get reviews for a product (optionally authenticated)
-router.post('/', authenticateTokenOptional, createReview); // Create a review
+router.post('/', limits.createReview, authenticateTokenOptional, createReview); // Create a review
 
 // Protected routes (requires authentication)
 router.use(authenticateToken);

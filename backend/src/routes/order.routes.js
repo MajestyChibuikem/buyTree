@@ -19,13 +19,14 @@ const {
   createDisputeByToken,
 } = require('../controllers/orderController');
 const { authenticateToken, authenticateTokenOptional } = require('../middleware/auth');
+const { limits } = require('../middleware/rateLimits');
 
 // Public / Guest Buyer routes
-router.post('/create', authenticateTokenOptional, createOrder);
+router.post('/create', limits.createOrder, authenticateTokenOptional, createOrder);
 router.get('/verify/:reference', verifyPayment);
-router.get('/track/:trackingToken', getOrderByTrackingToken);
-router.post('/track/:trackingToken/confirm-delivery', confirmDeliveryByToken);
-router.post('/track/:trackingToken/dispute', createDisputeByToken);
+router.get('/track/:trackingToken', limits.trackRead, getOrderByTrackingToken);
+router.post('/track/:trackingToken/confirm-delivery', limits.trackWrite, confirmDeliveryByToken);
+router.post('/track/:trackingToken/dispute', limits.trackWrite, createDisputeByToken);
 
 // All routes below require seller or buyer authentication
 router.use(authenticateToken);

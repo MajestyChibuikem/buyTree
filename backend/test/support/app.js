@@ -7,7 +7,11 @@ const { startFakePaystack } = require('./fake-paystack');
 const PAYSTACK_SECRET_KEY = 'sk_test_buytree_fake';
 const JWT_SECRET = 'test-jwt-secret';
 
-async function startTestApp() {
+/**
+ * @param {{ rateLimits?: boolean }} [options] rate limits are off unless a test asks
+ *   for them, so the rest of the suite isn't throttled.
+ */
+async function startTestApp({ rateLimits = false } = {}) {
   const database = await createTestDatabase();
   const paystack = await startFakePaystack();
 
@@ -19,6 +23,7 @@ async function startTestApp() {
   process.env.PAYSTACK_SECRET_KEY = PAYSTACK_SECRET_KEY;
   process.env.JWT_SECRET = JWT_SECRET;
   process.env.FRONTEND_URL = 'http://localhost:5173';
+  process.env.RATE_LIMITS = rateLimits ? 'on' : 'off';
 
   const app = require('../../src/app');
   const db = require('../../src/config/database');
@@ -41,7 +46,7 @@ async function startTestApp() {
     const text = await res.text();
     let parsed;
     try { parsed = JSON.parse(text); } catch { parsed = text; }
-    return { status: res.status, body: parsed };
+    return { status: res.status, body: parsed, headers: res.headers };
   };
 
   const tokenFor = (userId) => jwt.sign({ id: userId }, JWT_SECRET, { expiresIn: '1h' });
