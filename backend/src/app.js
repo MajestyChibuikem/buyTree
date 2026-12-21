@@ -1,11 +1,21 @@
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
-const rateLimit = require('express-rate-limit');
+const { limits, rateLimitsDisabled } = require('./middleware/rateLimits');
 const requestLogger = require('./middleware/requestLogger');
 const { logger } = require('./utils/logger');
 
 const app = express();
+
+// Behind a hosting proxy (Render, Railway, Fly…) every request arrives from the
+// proxy's address, and the real client is in X-Forwarded-For. TRUST_PROXY says how
+// many proxies to trust (usually 1); without it, rate limits would count all users
+// as one. Leave it unset when nothing sits in front of the app, or clients could
+// fake their address and get round the limits.
+const trustProxy = process.env.TRUST_PROXY;
+if (trustProxy) {
+  app.set('trust proxy', /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy);
+}
 
 // Security Headers - Helmet.js
 app.use(helmet({
@@ -20,40 +30,16 @@ app.use(helmet({
   },
 }));
 
-// Rate Limiting - TEMPORARILY DISABLED FOR TESTING
-// TODO: Re-enable before production deployment
-
-// const generalLimiter = rateLimit({
-//   windowMs: 15 * 60 * 1000, // 15 minutes
-//   max: 100, // Limit each IP to 100 requests per windowMs
-//   message: 'Too many requests from this IP, please try again later.',
-//   standardHeaders: true,
-//   legacyHeaders: false,
-// });
-
-// const authLimiter = rateLimit({
-//   windowMs: 15 * 60 * 1000, // 15 minutes
-//   max: 5, // Limit each IP to 5 login attempts per windowMs
-//   message: 'Too many login attempts, please try again after 15 minutes.',
-//   standardHeaders: true,
-//   legacyHeaders: false,
-// });
-
-// const passwordResetLimiter = rateLimit({
-//   windowMs: 60 * 60 * 1000, // 1 hour
-//   max: 3, // Limit each IP to 3 password reset requests per hour
-//   message: 'Too many password reset requests, please try again after an hour.',
-//   standardHeaders: true,
-//   legacyHeaders: false,
-// });
-
-// app.use('/api/', generalLimiter);
-
 // CORS
 app.use(cors({
   origin: process.env.FRONTEND_URL || 'http://localhost:5173',
   credentials: true
 }));
+
+// Rate limits come after CORS so a "too many requests" reply still carries CORS
+// headers; otherwise the browser reports a network error instead of the message.
+if (rateLimitsDisabled) logger.warn('Rate limits are switched off (RATE_LIMITS=off)');
+app.use('/api', limits.general);
 
 // Body parsers
 // Paystack webhook needs the raw body for signature checks, so it is mounted
@@ -100,15 +86,10 @@ const adminRoutes = require('./routes/admin.routes');
 const aiRoutes = require('./routes/ai.routes');
 const disputeRoutes = require('./routes/dispute.routes');
 
-// Export limiters for use in routes (DISABLED FOR TESTING)
-// app.set('authLimiter', authLimiter);
-// app.set('passwordResetLimiter', passwordResetLimiter);
-
-// Apply routes (rate limiters disabled for testing)
+// Routes. Each router adds tighter limits to its sensitive endpoints
+// (middleware/rateLimits.js); everything also falls under the general limit.
 app.use('/api/auth', authRoutes);
 app.use('/api/password-reset', passwordResetRoutes);
-
-// Other routes use general limiter (already applied globally)
 app.use('/api/sellers', sellerRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/upload', uploadRoutes);
