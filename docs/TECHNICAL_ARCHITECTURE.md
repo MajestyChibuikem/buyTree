@@ -21,7 +21,7 @@
 - React Router v7 (Client-side navigation)
 - Context API (Global state: Auth, Cart, Shop)
 - Axios (HTTP client with interceptors)
-- Tailwind CSS + Material UI
+- Tailwind CSS + Framer Motion + Lenis (charts are hand-built; Material UI was removed)
 - react-helmet-async (Dynamic SEO)
 
 **Backend**
@@ -710,8 +710,7 @@ buyTree/
 │   │   └── app.js                    # Express app
 │   └── package.json
 └── docs/
-    ├── TECHNICAL_ARCHITECTURE.md     # This file
-    └── TWITTER_TECH_THREADS.md       # Twitter content
+    └── TECHNICAL_ARCHITECTURE.md     # This file
 ```
 
 ---

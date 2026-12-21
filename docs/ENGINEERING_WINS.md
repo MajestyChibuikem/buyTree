@@ -140,6 +140,8 @@ No broken images, no frustrated users, zero server overhead. 🚀✨
 
 ## 🧵 Thread 3: Why we deleted Customer Accounts and built a stateless, passwordless Order History
 
+> **Don't post this one as written.** Anyone holding a tracking link could read the buyer's email out of it and see every order made with that email (`docs/LAUNCH_READINESS.md`, item 3.1). Tracking tokens are being changed to plain random IDs that show only their own order, so the "URL math" below no longer describes BuyTree.
+
 **Tweet 1:**
 We completely deleted customer (buyer) signup, login, and profile pages from our white-label e-commerce platform. ❌📲
 

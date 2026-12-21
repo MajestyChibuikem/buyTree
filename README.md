@@ -41,14 +41,14 @@ Think Shopify, not Amazon.
 - **Payments**: Paystack
 - **Image storage**: Cloudinary
 - **Email**: Nodemailer (SMTP)
-- **AI (in progress)**: Claude API via `@anthropic-ai/sdk` — see [AI_FEATURES.md](AI_FEATURES.md)
+- **AI (in progress)**: Claude API via `@anthropic-ai/sdk` — see [docs/AI_FEATURES.md](docs/AI_FEATURES.md)
 
 ## Repository Layout
 
 ```
 backend/    Express API (src/), SQL migrations (src/migrations/), seed scripts
 frontend/   React app (Vite)
-docs/       Architecture, analytics and design-system notes
+docs/       Launch readiness, architecture, design language, logging, AI plan
 ```
 
 ## Local Setup
@@ -96,13 +96,14 @@ Environment variables (`frontend/.env`): `VITE_API_URL` (backend base URL), `VIT
 
 ## Further Reading
 
+- [Backend](backend/README.md): setup, payments, rate limits, tests, seed data, admin accounts
+- [Frontend](frontend/README.md): setup, demo mode, waitlist
+- [Launch readiness](docs/LAUNCH_READINESS.md): what's fixed, what's left before launch, including security
 - [Technical architecture](docs/TECHNICAL_ARCHITECTURE.md)
-- [Admin system](ADMIN_SYSTEM.md)
-- [Security](SECURITY.md)
-- [Logging](LOGGING.md)
-- [AI features plan](AI_FEATURES.md)
-- [Design language](CINEMATIC-DESIGN-LANGUAGE.md)
-- [Engineering wins](ENGINEERING_WINS.md)
+- [Design language](docs/CINEMATIC-DESIGN-LANGUAGE.md)
+- [Logging](docs/LOGGING.md)
+- [AI features plan](docs/AI_FEATURES.md)
+- [Engineering wins](docs/ENGINEERING_WINS.md) (post drafts)
 
 ## License
 

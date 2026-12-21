@@ -126,24 +126,7 @@ app.get('/api', (req, res) => {
     name: 'BuyTree API',
     version: '1.0.0',
     status: 'running',
-    endpoints: {
-      health: '/api/health',
-      auth: {
-        signup: 'POST /api/auth/signup',
-        login: 'POST /api/auth/login',
-        me: 'GET /api/auth/me (protected)'
-      },
-      sellers: {
-        register: 'POST /api/sellers/register (coming soon)',
-        get: 'GET /api/sellers/:shopSlug (coming soon)'
-      },
-      products: {
-        create: 'POST /api/products (coming soon)',
-        list: 'GET /api/products (coming soon)',
-        get: 'GET /api/products/:id (coming soon)'
-      }
-    },
-    documentation: 'See BUILD_PLAN.md for implementation timeline'
+    health: '/api/health',
   });
 });
 
