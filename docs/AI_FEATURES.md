@@ -2,6 +2,8 @@
 
 Six AI-powered features built on the Claude API, integrated into the existing Express + React + PostgreSQL stack.
 
+> **Status:** this was the plan written before building. All six now have backend code in `backend/src/services/aiService.js` (routes in `ai.routes.js`, admin dispute triage and bypass flags in `admin.routes.js`, bypass detection as a job in `src/jobs/bypassDetection.js`). Treat the code as the source of truth where the two differ.
+
 ---
 
 ## Overview

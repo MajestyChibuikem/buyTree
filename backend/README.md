@@ -65,7 +65,7 @@ npm run dev
 
 ## Environment Variables
 
-Copy `.env.example` to `.env` and fill in:
+Create `backend/.env` with (there is no `.env.example` in the repo; `.gitignore` excludes it):
 
 ```bash
 DATABASE_URL=postgresql://...          # Supabase connection string
@@ -136,6 +136,27 @@ Migration `024_waitlist.sql` adds the early-access `waitlist` table that the pub
 ```sql
 SELECT created_at, email, name, shop_name, what_they_sell, source FROM waitlist ORDER BY created_at DESC;
 ```
+
+## Seed data
+
+For a local database with something to look at:
+
+```bash
+node seed-dummy-data.js   # sellers and products
+node seed-order-data.js   # 15–40 orders per seller across every status, spread over 3 months
+```
+
+Run them in that order: the order seeder needs sellers with products. Both write to whatever `DATABASE_URL` points at, so never run them against production.
+
+## Admin accounts
+
+There is no signup for admins. Create a normal account, then promote it:
+
+```sql
+UPDATE users SET role = 'admin' WHERE email = 'you@example.com';
+```
+
+Admins sign in through the usual login page and land on `/admin/dashboard`: seller approval and suspension, all orders, revenue analytics, disputes with AI triage, and payment-bypass flags. Approving or suspending a seller is recorded in the `admin_actions` table; resolving disputes and handling bypass flags are not logged there yet.
 
 ## Tests
 
