@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import useEscapeKey from '../hooks/useEscapeKey';
 import { useParams, useNavigate } from 'react-router-dom';
 import { productService, sellerService, reviewService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -22,6 +23,7 @@ export default function ProductDetail() {
   const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [showShareModal, setShowShareModal] = useState(false);
+  useEscapeKey(showShareModal, () => setShowShareModal(false));
   const [showReviewForm, setShowReviewForm] = useState(false);
   const [userPurchasedOrder, setUserPurchasedOrder] = useState(null);
 

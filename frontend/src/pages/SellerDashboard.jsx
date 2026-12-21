@@ -132,7 +132,7 @@ export default function SellerDashboard() {
             initial={{ opacity: 0, y: 40 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
-            className="text-[64px] sm:text-[96px] md:text-[140px] font-black tracking-tighter leading-[0.9] text-cinematic-dark break-words"
+            className="text-[clamp(2.25rem,11vw,4rem)] sm:text-[96px] md:text-[140px] font-black tracking-tighter leading-[0.9] text-cinematic-dark break-words"
           >
             {formatPrice(totalRevenue30d)}
           </Motion.h1>
@@ -153,17 +153,17 @@ export default function SellerDashboard() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-16">
              <div className="border-t-2 border-zinc-900 pt-8">
                  <p className="text-zinc-500 font-bold tracking-[0.2em] uppercase text-xs mb-4">Gross Revenue (This Week)</p>
-                 <p className="text-5xl font-black text-zinc-900">{formatPrice(totalRevenue7d)}</p>
+                 <p className="text-[clamp(2rem,9vw,3rem)] sm:text-5xl font-black text-zinc-900">{formatPrice(totalRevenue7d)}</p>
                  <p className="mt-4 text-sm font-bold text-zinc-500">Last 7 days</p>
              </div>
              <div className="border-t-2 border-zinc-900 pt-8">
                  <p className="text-zinc-500 font-bold tracking-[0.2em] uppercase text-xs mb-4">Total Sales (This Month)</p>
-                 <p className="text-5xl font-black text-zinc-900">{formatPrice(totalRevenue30d)}</p>
+                 <p className="text-[clamp(2rem,9vw,3rem)] sm:text-5xl font-black text-zinc-900">{formatPrice(totalRevenue30d)}</p>
                  <p className="mt-4 text-sm font-bold text-zinc-500">Last 30 days</p>
              </div>
              <div className="border-t-2 border-zinc-900 pt-8">
                  <p className="text-zinc-500 font-bold tracking-[0.2em] uppercase text-xs mb-4">Total Orders (This Month)</p>
-                 <p className="text-5xl font-black text-zinc-900">{totalOrders30d.toLocaleString()}</p>
+                 <p className="text-[clamp(2rem,9vw,3rem)] sm:text-5xl font-black text-zinc-900">{totalOrders30d.toLocaleString()}</p>
                  <p className="mt-4 text-sm font-bold text-zinc-500">Last 30 days</p>
              </div>
           </div>
@@ -171,7 +171,7 @@ export default function SellerDashboard() {
 
         {/* CHARTS / DATA REPS (Clear, Table-like Representation) */}
         <FadeInScroll className="py-24 md:py-32 border-b border-zinc-200">
-          <h2 className="text-4xl font-extrabold tracking-tight text-zinc-900 mb-16">Recent Sales Volume</h2>
+          <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-zinc-900 mb-10 sm:mb-16">Recent Sales Volume</h2>
           
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-16">
             <div className="space-y-6">
@@ -217,7 +217,7 @@ export default function SellerDashboard() {
           <FadeInScroll>
              <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-24 gap-8">
                 <div>
-                  <h2 className="text-5xl sm:text-6xl font-black tracking-tight mb-4 text-cinematic-dark">Store Health</h2>
+                  <h2 className="text-4xl sm:text-6xl font-black tracking-tight mb-4 text-cinematic-dark">Store Health</h2>
                   <p className="text-zinc-500 text-xl font-light">Inventory and active order status.</p>
                 </div>
              </div>
@@ -243,7 +243,7 @@ export default function SellerDashboard() {
         {/* RECENT ORDERS (Clean, Borderless Typography Layout) */}
         <FadeInScroll className="py-24">
           <div className="flex justify-between items-end mb-16">
-             <h2 className="text-5xl font-extrabold tracking-tight text-zinc-900">Recent Orders</h2>
+             <h2 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-zinc-900">Recent Orders</h2>
           </div>
           
           <div className="w-full overflow-x-auto">

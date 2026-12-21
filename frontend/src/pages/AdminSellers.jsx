@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import useEscapeKey from '../hooks/useEscapeKey';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
@@ -20,6 +21,10 @@ export default function AdminSellers() {
   const [actionModal, setActionModal] = useState({ show: false, type: null, seller: null });
   const [actionNotes, setActionNotes] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
+  useEscapeKey(actionModal.show && !actionLoading, () => {
+    setActionModal({ show: false, type: null, seller: null });
+    setActionNotes('');
+  });
 
   useEffect(() => {
     if (user?.role !== 'admin') {

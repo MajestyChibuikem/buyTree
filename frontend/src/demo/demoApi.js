@@ -487,7 +487,7 @@ on('get', '/orders/track/:token', ({ params }) => {
   const state = requireState();
   const order = state.orders.find((o) => o.tracking_token === params.token);
   if (!order) fail(404, 'Order not found', 'NOT_FOUND');
-  return ok({ order: buyerOrderView(state, order), history: [] });
+  return ok({ order: buyerOrderView(state, order) });
 });
 on('post', '/orders/track/:token/confirm-delivery', ({ params }) => {
   const order = change((state) => {
@@ -546,7 +546,7 @@ on('get', '/orders/:orderId', ({ params }) => {
   const state = requireState();
   const order = state.orders.find((o) => o.id === Number(params.orderId));
   if (!order) fail(404, 'Order not found', 'NOT_FOUND');
-  return ok({ order: buyerOrderView(state, order), history: [] });
+  return ok({ order: buyerOrderView(state, order) });
 });
 on('post', '/orders/:orderId/confirm-delivery', () => notInDemo());
 

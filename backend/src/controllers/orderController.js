@@ -1,5 +1,4 @@
 const db = require('../config/database');
-const { decodeEmail } = require('../utils/trackingToken');
 const paymentService = require('../services/paymentService');
 
 // Start checkout: price the cart on the server and initialize a Paystack payment.
@@ -813,37 +812,12 @@ const getOrderByTrackingToken = async (req, res) => {
 
     order.items = itemsResult.rows;
 
-    // Decode email from tracking token or use order's buyer_email to fetch order history
-    let buyerEmail = order.buyer_email;
-    if (trackingToken.includes('-')) {
-      const parts = trackingToken.split('-');
-      const hexEmail = parts[parts.length - 1];
-      const decoded = decodeEmail(hexEmail);
-      if (decoded && decoded.includes('@')) {
-        buyerEmail = decoded;
-      }
-    }
-
-    let orderHistory = [];
-    if (buyerEmail) {
-      const historyResult = await db.query(
-        `SELECT
-          o.id, o.order_number, o.total_amount, o.status, o.created_at, o.tracking_token, s.shop_name
-         FROM orders o
-         JOIN sellers s ON o.seller_id = s.id
-         WHERE o.buyer_email = $1
-         ORDER BY o.created_at DESC`,
-        [buyerEmail.toLowerCase().trim()]
-      );
-      orderHistory = historyResult.rows;
-    }
-
+    // Only this order. A tracking link used to list every order placed with the same
+    // email, each with its own tracking token, so anyone holding one link could
+    // confirm delivery on (releasing the payout) or dispute the buyer's other orders.
     res.json({
       success: true,
-      data: {
-        order,
-        history: orderHistory,
-      },
+      data: { order },
     });
   } catch (error) {
     console.error('Get order by tracking token error:', error);
