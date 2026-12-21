@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import useEscapeKey from '../hooks/useEscapeKey';
 import { useAuth } from '../context/AuthContext';
 import { productService, uploadService, aiService } from '../services/api';
 import useDataRefresh from '../hooks/useDataRefresh';
@@ -46,6 +47,7 @@ export default function SellerProducts() {
   const [editingProduct, setEditingProduct] = useState(null);
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
+  useEscapeKey(showForm && !submitting, () => setShowForm(false));
   const [uploadingImages, setUploadingImages] = useState(false);
 
   // AI state
@@ -246,7 +248,7 @@ export default function SellerProducts() {
             </Motion.p>
             <Motion.h1 
               initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, delay: 0.1 }}
-              className="text-[64px] sm:text-[96px] md:text-[140px] font-black tracking-tighter leading-[0.9] text-cinematic-dark break-words"
+              className="text-[clamp(2.75rem,15vw,4rem)] sm:text-[96px] md:text-[140px] font-black tracking-tighter leading-[0.9] text-cinematic-dark break-words"
             >
               Products
             </Motion.h1>

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import useEscapeKey from '../hooks/useEscapeKey';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import useSmoothScroll from '../hooks/useSmoothScroll';
@@ -27,6 +28,7 @@ export default function CinematicDashboardLayout({ children }) {
   // Below laptop width the sidebar becomes a slide-out menu behind a top bar.
   const isDesktop = useIsDesktop();
   const [menuOpen, setMenuOpen] = useState(false);
+  useEscapeKey(menuOpen, () => setMenuOpen(false));
   const collapsed = isDesktop && sidebarCollapsed;
 
   useEffect(() => {

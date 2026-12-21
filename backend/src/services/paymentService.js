@@ -273,7 +273,7 @@ async function completePayment(reference) {
     const estimatedDeliveryDate = new Date();
     estimatedDeliveryDate.setDate(estimatedDeliveryDate.getDate() + 7);
     const orderNumber = `ORD-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
-    const trackingToken = generateTrackingToken(intent.buyer_email);
+    const trackingToken = generateTrackingToken();
 
     const orderResult = await client.query(
       `INSERT INTO orders (
