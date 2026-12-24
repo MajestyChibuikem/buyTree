@@ -197,19 +197,24 @@ const loadOrdersForReference = async (client, reference) => {
  * returns its existing orders.
  *
  * @returns {Promise<{ outcome: 'completed' | 'not_paid' | 'needs_refund' | 'unknown_reference',
- *                     orders?: object[], message?: string }>}
+ *                     orders?: object[], message?: string, shopSlug?: string }>}
+ *          shopSlug is the shop being paid, so the buyer can be sent back to it.
  */
 async function completePayment(reference) {
   if (typeof reference !== 'string' || reference.length === 0 || reference.length > 100) {
     return { outcome: 'unknown_reference' };
   }
 
-  const intentCheck = await db.query('SELECT status FROM payment_intents WHERE reference = $1', [reference]);
+  const intentCheck = await db.query(
+    `SELECT s.shop_slug FROM payment_intents pi JOIN sellers s ON pi.seller_id = s.id WHERE pi.reference = $1`,
+    [reference]
+  );
   if (intentCheck.rows.length === 0) return { outcome: 'unknown_reference' };
+  const shopSlug = intentCheck.rows[0].shop_slug;
 
   const transaction = await fetchVerifiedTransaction(reference);
   if (!transaction || transaction.status !== 'success') {
-    return { outcome: 'not_paid', message: 'Payment was not completed' };
+    return { outcome: 'not_paid', message: 'Payment was not completed', shopSlug };
   }
 
   let newOrder = null;
@@ -339,7 +344,7 @@ async function completePayment(reference) {
     notifyNewOrder(newOrder).catch((error) => console.error('Order notification failed:', error.message));
   }
 
-  return result;
+  return { ...result, shopSlug };
 }
 
 async function notifyNewOrder({ intent, orderNumber, trackingToken, orderKobo }) {

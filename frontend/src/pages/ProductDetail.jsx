@@ -2,25 +2,28 @@ import { useState, useEffect } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
 import { useParams, useNavigate } from 'react-router-dom';
 import { productService, sellerService, reviewService } from '../services/api';
-import { useAuth } from '../context/AuthContext';
+import { useShopAccount } from '../context/ShopAccountContext';
 import { useCart } from '../context/CartContext';
+import ProductGallery from '../components/ProductGallery';
+import ShopNavAccount from '../components/ShopNavAccount';
 import ReviewList from '../components/reviews/ReviewList';
 import ReviewForm from '../components/reviews/ReviewForm';
 import ShopSEO from '../components/SEO/ShopSEO';
 import { motion as Motion } from 'framer-motion';
 import { brandStyle } from '../utils/brand';
+import { shopPath } from '../utils/shopScope';
 
 export default function ProductDetail() {
   const { shopSlug, productSlug } = useParams();
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { customer } = useShopAccount();
+  const customerId = customer?.id;
   const { addToCart: addToCartContext, itemCount } = useCart();
 
   const [product, setProduct] = useState(null);
   const [shop, setShop] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [showShareModal, setShowShareModal] = useState(false);
   useEscapeKey(showShareModal, () => setShowShareModal(false));
@@ -32,10 +35,10 @@ export default function ProductDetail() {
   }, [productSlug, shopSlug]);
 
   useEffect(() => {
-    if (user && product) {
+    if (customerId && product) {
       checkUserPurchase();
     }
-  }, [user, product]);
+  }, [customerId, product]);
 
   const fetchProductData = async () => {
     setLoading(true);
@@ -69,7 +72,7 @@ export default function ProductDetail() {
 
   const checkUserPurchase = async () => {
     try {
-      const response = await reviewService.getReviewableProducts();
+      const response = await reviewService.getReviewableProducts(shopSlug);
       const reviewableProducts = response.data.products || [];
 
       const purchasedProduct = reviewableProducts.find(
@@ -94,49 +97,40 @@ export default function ProductDetail() {
     return new Intl.NumberFormat('en-NG', {
       style: 'currency',
       currency: 'NGN',
+      trailingZeroDisplay: 'stripIfInteger',
     }).format(price);
   };
 
-  const handleAddToCart = async () => {
-    const productData = {
-      product_name: product.name,
+  // Same fields the server returns for a signed-in cart, so the cart and checkout
+  // pages work the same for guests (whose cart lives only in this browser).
+  const addSelectionToCart = async () => {
+    const result = await addToCartContext(product.id, quantity, {
+      name: product.name,
+      slug: product.slug,
       price: product.price,
-      product_image_url: product.image_url,
-      product_slug: product.slug,
-      shop_slug: shopSlug,
-    };
+      quantity_available: product.quantity_available,
+      image_urls: product.image_urls,
+      seller_id: shop.id,
+      shop_name: shop.shop_name,
+      shop_slug: shop.shop_slug,
+    });
+    if (!result.success) {
+      alert(result.error);
+    }
+    return result.success;
+  };
 
-    const result = await addToCartContext(product.id, quantity, productData);
-    if (result.success) {
+  const handleAddToCart = async () => {
+    if (await addSelectionToCart()) {
       alert(`Added ${quantity} × ${product.name} to cart!`);
-    } else {
-      alert(result.error || 'Failed to add to cart');
     }
   };
 
+  // Buyers never need an account: checkout asks guests for their email instead.
   const handleBuyNow = async () => {
-    const productData = {
-      product_name: product.name,
-      price: product.price,
-      product_image_url: product.image_url,
-      product_slug: product.slug,
-      shop_slug: shopSlug,
-    };
-
-    const result = await addToCartContext(product.id, quantity, productData);
-
-    if (!result.success) {
-      alert(result.error || 'Failed to add to cart');
-      return;
+    if (await addSelectionToCart()) {
+      navigate(shopPath(shopSlug, '/checkout'));
     }
-
-    if (!user) {
-      const currentPath = `/shop/${shopSlug}/product/${productSlug}`;
-      navigate(`/login?redirect=${encodeURIComponent(currentPath)}`);
-      return;
-    }
-
-    navigate('/checkout');
   };
 
   const handleShare = (platform) => {
@@ -200,51 +194,41 @@ export default function ProductDetail() {
         
         {/* Cinematic Navbar - Kept per user request, but restyled */}
         <nav className="bg-white border-b border-zinc-100 sticky top-0 z-40">
-          <div className="px-6 py-4 lg:px-12">
-            <div className="flex justify-between items-center h-12">
+          <div className="px-5 py-2 sm:px-6 sm:py-4 lg:px-12">
+            <div className="grid grid-cols-[1fr_auto_1fr] sm:flex sm:justify-between items-center gap-3 h-12">
               <div className="flex items-center gap-6">
                 <button
                   onClick={() => navigate(`/shop/${shopSlug}`)}
-                  className="hover:text-cinematic-dark transition-colors flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-zinc-500"
+                  aria-label="Back to shop"
+                  className="h-12 pr-3 sm:h-auto sm:pr-0 hover:text-cinematic-dark transition-colors flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-zinc-500"
                 >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                   </svg>
-                  Back to Shop
+                  <span className="hidden sm:inline">Back to Shop</span>
                 </button>
                 <div className="hidden sm:block w-px h-6 bg-zinc-200"></div>
                 <div className="hidden sm:block text-xl font-black tracking-tighter text-zinc-900">
                   {shop.shop_name}
                 </div>
               </div>
-              <div className="flex items-center space-x-6">
-                {user ? (
-                  <>
-                    <span className="text-zinc-500 hidden sm:inline text-xs font-bold tracking-widest uppercase">
-                      {user.firstName}
-                    </span>
-                    {user.role === 'seller' && (
-                      <button
-                        onClick={() => navigate('/seller/dashboard')}
-                        className="text-cinematic-dark hover:text-zinc-900 text-xs font-bold tracking-widest uppercase hidden sm:block transition-colors"
-                      >
-                        Dashboard
-                      </button>
-                    )}
-                  </>
+              {/* On phones the seller's logo (or shop name) sits in the middle and opens the shop. */}
+              <button
+                onClick={() => navigate(`/shop/${shopSlug}`)}
+                className="sm:hidden min-w-0 max-w-[50vw] h-12 flex items-center justify-center"
+              >
+                {shop.shop_logo_url ? (
+                  <img src={shop.shop_logo_url} alt={shop.shop_name} className="w-10 h-10 rounded-full object-cover border border-zinc-200" />
                 ) : (
-                  <>
-                    <button
-                      onClick={() => navigate('/login')}
-                      className="text-zinc-500 hover:text-zinc-900 text-xs font-bold tracking-widest uppercase transition-colors"
-                    >
-                      Login
-                    </button>
-                  </>
+                  <span className="truncate text-base font-black tracking-tight text-zinc-900">{shop.shop_name}</span>
                 )}
+              </button>
+              <div className="flex items-center justify-end space-x-4 sm:space-x-6">
+                <ShopNavAccount />
 
                 <button
-                  onClick={() => navigate('/cart')}
+                  onClick={() => navigate(shopPath(shopSlug, '/cart'))}
+                  aria-label={`Cart, ${itemCount} item${itemCount === 1 ? '' : 's'}`}
                   className="relative flex items-center gap-2 hover:text-cinematic-dark transition-colors"
                 >
                   <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
@@ -264,43 +248,10 @@ export default function ProductDetail() {
         {/* 50/50 Split Editorial Layout */}
         <div className="flex flex-col lg:flex-row min-h-[calc(100vh-80px)]">
           
-          {/* Left: Image Gallery (Sticky) */}
-          <div className="w-full lg:w-1/2 lg:sticky lg:top-[80px] lg:h-[calc(100vh-80px)] bg-zinc-50 flex flex-col border-r border-zinc-100">
-            {/* Main Image */}
-            <div className="flex-1 relative overflow-hidden group bg-zinc-100">
-              {images.length > 0 ? (
-                <img
-                  src={images[selectedImage]}
-                  alt={product.name}
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
-              ) : (
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <span className="text-zinc-300 font-black text-4xl tracking-tighter">NO IMAGE</span>
-                </div>
-              )}
-            </div>
-
-            {/* Thumbnail Gallery */}
-            {images.length > 1 && (
-              <div className="h-32 flex p-4 gap-4 overflow-x-auto bg-white border-t border-zinc-100 hide-scrollbar shrink-0">
-                {images.map((image, index) => (
-                  <button
-                    key={index}
-                    onClick={() => setSelectedImage(index)}
-                    className={`h-full aspect-[4/5] overflow-hidden transition-all duration-300 ${
-                      selectedImage === index ? 'ring-2 ring-zinc-900 ring-offset-2 opacity-100' : 'opacity-50 hover:opacity-100'
-                    }`}
-                  >
-                    <img src={image} alt={`${product.name} ${index + 1}`} className="w-full h-full object-cover" />
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          <ProductGallery key={product.id} images={images} name={product.name} />
 
           {/* Right: Product Details (Scrolling) */}
-          <div className="w-full lg:w-1/2 p-8 lg:p-16 xl:p-24 overflow-y-auto">
+          <div className="w-full lg:w-1/2 px-5 py-6 sm:p-8 lg:p-16 xl:p-24 overflow-y-auto">
             <Motion.div 
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
@@ -308,7 +259,7 @@ export default function ProductDetail() {
               className="max-w-2xl mx-auto"
             >
               {/* Breadcrumb / Category */}
-              <div className="flex items-center gap-4 mb-6">
+              <div className="hidden sm:flex items-center gap-4 mb-6">
                 <span className="text-xs font-bold uppercase tracking-widest text-zinc-400">
                   {shop.shop_name}
                 </span>
@@ -319,19 +270,19 @@ export default function ProductDetail() {
               </div>
 
               {/* Title */}
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-zinc-900 leading-[1.1] tracking-tighter mb-8">
+              <h1 className="text-2xl sm:text-5xl lg:text-6xl font-black text-zinc-900 leading-[1.1] tracking-tight sm:tracking-tighter mb-2 sm:mb-8">
                 {product.name}
               </h1>
 
               {/* Price & Stock Container */}
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between py-6 border-y-2 border-zinc-900 mb-12 gap-4">
+              <div className="flex items-baseline sm:items-end justify-between gap-4 mb-8 sm:mb-12 sm:py-6 sm:border-y-2 border-zinc-900">
                 <div>
-                  <div className="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-2">Price</div>
-                  <div className="text-4xl font-black text-zinc-900">{formatPrice(product.price)}</div>
+                  <div className="hidden sm:block text-xs font-bold uppercase tracking-widest text-zinc-500 mb-2">Price</div>
+                  <div className="text-xl sm:text-4xl font-black text-zinc-900">{formatPrice(product.price)}</div>
                 </div>
                 <div className="sm:text-right">
-                  <div className="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-2">Availability</div>
-                  <div className={`text-sm font-bold uppercase tracking-widest ${product.quantity_available > 0 ? 'text-cinematic-dark' : 'text-red-600'}`}>
+                  <div className="hidden sm:block text-xs font-bold uppercase tracking-widest text-zinc-500 mb-2">Availability</div>
+                  <div className={`text-xs sm:text-sm font-bold uppercase tracking-widest ${product.quantity_available > 0 ? 'text-cinematic-dark' : 'text-red-600'}`}>
                     {product.quantity_available > 0 ? `${product.quantity_available} IN STOCK` : 'SOLD OUT'}
                   </div>
                 </div>
@@ -339,9 +290,9 @@ export default function ProductDetail() {
 
               {/* Description */}
               {product.description && (
-                <div className="mb-12">
+                <div className="mb-8 sm:mb-12">
                   <h3 className="text-xs font-bold uppercase tracking-widest text-zinc-900 mb-4 border-b border-zinc-200 pb-2">About this piece</h3>
-                  <p className="text-zinc-600 leading-relaxed font-medium whitespace-pre-line text-lg">
+                  <p className="text-zinc-600 leading-relaxed font-medium whitespace-pre-line text-base sm:text-lg">
                     {product.description}
                   </p>
                 </div>
@@ -378,7 +329,7 @@ export default function ProductDetail() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-6">
+                  <div className="hidden sm:grid grid-cols-2 gap-4 pt-6">
                     <button
                       onClick={handleAddToCart}
                       className="px-8 py-5 border-2 border-zinc-900 text-zinc-900 font-black uppercase tracking-widest text-sm hover:bg-zinc-50 transition-colors"
@@ -411,10 +362,10 @@ export default function ProductDetail() {
               </button>
 
               {/* Reviews Section */}
-              <div className="mt-24 border-t-2 border-zinc-900 pt-12">
+              <div className="mt-12 sm:mt-24 border-t-2 border-zinc-900 pt-8 sm:pt-12">
                 <h2 className="text-2xl font-black text-zinc-900 tracking-tighter uppercase mb-8">Reviews</h2>
                 
-                {user && userPurchasedOrder && !showReviewForm && (
+                {customer && userPurchasedOrder && !showReviewForm && (
                   <div className="mb-12 bg-zinc-50 p-8 border border-zinc-100">
                     <p className="text-sm font-medium text-zinc-500 mb-6">
                       You purchased this piece in order #{userPurchasedOrder.orderNumber}. We'd love to hear your thoughts.
@@ -450,21 +401,21 @@ export default function ProductDetail() {
           </div>
         </div>
 
-        {/* Mobile Fixed Bottom Bar (Visible only on very small screens, optional but keeping for parity) */}
+        {/* Phones: the buy buttons stay in reach at the bottom of the screen */}
         {product.quantity_available > 0 && (
-          <div className="sm:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-zinc-200 p-4 shadow-[0_-10px_40px_rgba(0,0,0,0.05)] z-50">
+          <div className="sm:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-zinc-200 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-10px_40px_rgba(0,0,0,0.05)] z-50">
             <div className="flex gap-2">
               <button
                 onClick={handleAddToCart}
-                className="flex-1 px-4 py-4 border-2 border-zinc-900 text-zinc-900 font-black uppercase tracking-widest text-[10px]"
+                className="flex-1 px-4 py-4 border-2 border-zinc-900 text-zinc-900 font-black uppercase tracking-wider text-xs"
               >
-                CART
+                Add to cart
               </button>
               <button
                 onClick={handleBuyNow}
-                className="flex-1 px-4 py-4 bg-zinc-900 text-white font-black uppercase tracking-widest text-[10px]"
+                className="flex-1 px-4 py-4 bg-zinc-900 text-white font-black uppercase tracking-wider text-xs"
               >
-                BUY
+                Buy now
               </button>
             </div>
           </div>

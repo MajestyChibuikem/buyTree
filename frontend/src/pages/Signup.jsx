@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { sellerService } from '../services/api';
+import { shopPath } from '../utils/shopScope';
 import CinematicAuthLayout from '../layouts/CinematicAuthLayout';
 
 export default function Signup() {
@@ -19,20 +19,6 @@ export default function Signup() {
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [authMode, setAuthMode] = useState('seller'); // default to seller
-
-  // Shop branding state
-  const shopSlug = searchParams.get('shopSlug');
-  const [shop, setShop] = useState(null);
-
-  // Fetch shop data if shopSlug is present
-  useEffect(() => {
-    if (shopSlug) {
-      sellerService.getSellerBySlug(shopSlug)
-        .then(res => setShop(res.data.seller))
-        .catch(err => console.error('Error fetching shop:', err));
-    }
-  }, [shopSlug]);
 
   const handleChange = (e) => {
     setFormData({
@@ -73,12 +59,7 @@ export default function Signup() {
 
     const { confirmPassword, ...signupData } = formData;
 
-    // Add shop slug to signup data if present
-    const finalSignupData = shopSlug
-      ? { ...signupData, registeredViaShopSlug: shopSlug }
-      : signupData;
-
-    const result = await signup(finalSignupData);
+    const result = await signup(signupData);
 
     if (result.success) {
       // Get redirect parameter or determine default based on user role
@@ -88,20 +69,14 @@ export default function Signup() {
       setTimeout(() => {
         const user = JSON.parse(localStorage.getItem('user') || '{}');
 
-        if (shopSlug) {
-          // If signed up from shop, redirect to shop homepage
-          navigate(`/shop/${shopSlug}`);
-        } else if (redirectParam) {
+        if (redirectParam) {
           // Use redirect parameter if provided
           navigate(redirectParam);
         } else if (user.role === 'seller') {
           // Sellers go to dashboard
           navigate('/seller/dashboard');
-        } else if (authMode === 'seller') {
-          navigate('/become-seller');
         } else {
-          // Buyers have no default page, stay on current page or go to orders
-          navigate('/orders');
+          navigate('/become-seller');
         }
       }, 100);
     } else {
@@ -110,6 +85,10 @@ export default function Signup() {
 
     setLoading(false);
   };
+
+  // Old shop links: buyers have their own page, inside the shop.
+  const shopSlug = searchParams.get('shopSlug');
+  if (shopSlug) return <Navigate to={shopPath(shopSlug, '/signup')} replace />;
 
   return (
     <CinematicAuthLayout 

@@ -1,31 +1,36 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useShopAccount } from '../context/ShopAccountContext';
 import { useShopContext } from '../context/ShopContext';
 import { orderService } from '../services/api';
+import { brandStyle } from '../utils/brand';
+import { readShopData, shopPath } from '../utils/shopScope';
 
 export default function Orders() {
   const navigate = useNavigate();
-  const { currentShop } = useShopContext();
+  const { shopSlug, currentShop } = useShopContext();
+  const { customer } = useShopAccount();
+  const customerId = customer?.id;
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [trackingIdInput, setTrackingIdInput] = useState('');
   const [lookupError, setLookupError] = useState('');
 
   useEffect(() => {
-    fetchGuestOrders();
-  }, [currentShop]);
+    fetchOrders();
+  }, [shopSlug, customerId]);
 
-  const fetchGuestOrders = async () => {
+  const fetchOrders = async () => {
     try {
       setLoading(true);
-      const savedTokens = JSON.parse(localStorage.getItem('buytree_guest_orders') || '[]');
-      if (savedTokens.length === 0) {
-        setOrders([]);
-        return;
-      }
+      // Only the orders placed at this shop; outside a shop there is just the lookup.
+      const savedTokens = shopSlug ? readShopData(shopSlug, 'orders', []) : [];
+      // Signed in at this shop: every order the account placed here, from any device.
+      const accountOrders = customerId ? (await orderService.getUserOrdersByShop(shopSlug)).data : [];
+      const listed = new Set(accountOrders.map((order) => order.tracking_token));
 
       // Fetch details in parallel using the public tracking token endpoint
-      const promises = savedTokens.map(async (token) => {
+      const promises = savedTokens.filter((token) => !listed.has(token)).map(async (token) => {
         try {
           const res = await orderService.getOrderByTrackingToken(token);
           return res.data?.order || null;
@@ -36,20 +41,18 @@ export default function Orders() {
       });
 
       const results = await Promise.all(promises);
-      const validOrders = results.filter(Boolean);
-      
-      // Filter by current shop if viewing inside a specific shop catalog
-      if (currentShop) {
-        setOrders(validOrders.filter(o => o.shop_slug === currentShop.shop_slug));
-      } else {
-        setOrders(validOrders);
-      }
+      setOrders(
+        [...accountOrders, ...results.filter(Boolean)].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+      );
     } catch (err) {
-      console.error('Failed to load guest orders:', err);
+      console.error('Failed to load orders:', err);
     } finally {
       setLoading(false);
     }
   };
+
+  const openOrder = (token) =>
+    navigate(shopSlug ? shopPath(shopSlug, `/orders/${token}`) : `/orders/track/${token}`);
 
   const handleLookup = (e) => {
     e.preventDefault();
@@ -63,7 +66,7 @@ export default function Orders() {
       setLookupError('Invalid tracking ID. Ensure it starts with "BT-"');
       return;
     }
-    navigate(`/orders/track/${token}`);
+    openOrder(token);
   };
 
   const formatPrice = (price) => {
@@ -93,7 +96,7 @@ export default function Orders() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-50 font-cinematic text-zinc-900 pb-24">
+    <div className="min-h-screen bg-zinc-50 font-cinematic text-zinc-900 pb-24" style={brandStyle(currentShop)}>
       {/* Navbar */}
       <nav className="bg-white border-b border-zinc-200 sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-6 lg:px-12 py-4">
@@ -101,8 +104,8 @@ export default function Orders() {
             <div className="flex items-center gap-6">
               <button
                 onClick={() => {
-                  if (currentShop) {
-                    navigate(`/shop/${currentShop.shop_slug}`);
+                  if (shopSlug) {
+                    navigate(shopPath(shopSlug));
                   } else {
                     navigate(-1);
                   }
@@ -165,8 +168,8 @@ export default function Orders() {
         </div>
 
         {/* Recent Purchases List */}
-        <div>
-          <h3 className="text-lg font-black tracking-tight text-zinc-900 uppercase mb-6">Recent Purchases on this Browser</h3>
+        {shopSlug && <div>
+          <h3 className="text-lg font-black tracking-tight text-zinc-900 uppercase mb-6">{customer ? 'Your Orders' : 'Recent Purchases on this Browser'}</h3>
           
           {loading ? (
             <div className="bg-white border border-zinc-200 p-12 text-center">
@@ -194,7 +197,7 @@ export default function Orders() {
                       {order.status}
                     </span>
                     <button
-                      onClick={() => navigate(`/orders/track/${order.tracking_token}`)}
+                      onClick={() => openOrder(order.tracking_token)}
                       className="px-6 py-2.5 bg-zinc-900 hover:bg-zinc-800 text-white font-black uppercase tracking-widest text-[9px] transition-colors"
                     >
                       View Progress
@@ -204,7 +207,7 @@ export default function Orders() {
               ))}
             </div>
           )}
-        </div>
+        </div>}
       </div>
     </div>
   );

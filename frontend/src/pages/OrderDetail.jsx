@@ -1,15 +1,18 @@
 import { useState, useEffect } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import SaveDetailsOffer from '../components/SaveDetailsOffer';
+import { useShopContext } from '../context/ShopContext';
+import { brandStyle } from '../utils/brand';
 import { orderService } from '../services/api';
+import { shopPath } from '../utils/shopScope';
 import { motion as Motion } from 'framer-motion';
 import ReviewForm from '../components/reviews/ReviewForm';
 
 export default function OrderDetail() {
-  const { orderId, trackingToken } = useParams();
+  const { shopSlug, orderId, trackingToken } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { currentShop } = useShopContext();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -22,7 +25,7 @@ export default function OrderDetail() {
 
   useEffect(() => {
     fetchOrderDetails();
-  }, [orderId, trackingToken]);
+  }, [shopSlug, orderId, trackingToken]);
 
   const fetchOrderDetails = async () => {
     try {
@@ -32,7 +35,12 @@ export default function OrderDetail() {
         ? await orderService.getOrderByTrackingToken(trackingToken)
         : await orderService.getOrderDetails(orderId);
       
-      setOrder(trackingToken ? response.data.order : response.data);
+      const loaded = trackingToken ? response.data.order : response.data;
+      setOrder(loaded);
+      // Links in emails have no shop in them: show the order inside the shop it came from.
+      if (trackingToken && loaded.shop_slug !== shopSlug) {
+        navigate(shopPath(loaded.shop_slug, `/orders/${trackingToken}`), { replace: true });
+      }
     } catch (error) {
       console.error('Failed to fetch order:', error);
       setError(error.response?.data?.message || 'Failed to load order details');
@@ -129,10 +137,10 @@ export default function OrderDetail() {
           <h3 className="text-2xl font-black text-zinc-900 mb-2">Order Not Found</h3>
           <p className="text-zinc-500 font-medium mb-12">{error || 'This order does not exist or you do not have access to it.'}</p>
           <button
-            onClick={() => navigate(user ? '/orders' : '/')}
+            onClick={() => navigate(shopSlug ? shopPath(shopSlug, '/orders') : '/orders')}
             className="w-full px-8 py-4 bg-zinc-900 text-white font-black uppercase tracking-widest text-xs hover:bg-cinematic-dark transition-colors"
           >
-            {user ? 'Back to Orders' : 'Back to Home'}
+            Back to Orders
           </button>
         </div>
       </div>
@@ -142,20 +150,20 @@ export default function OrderDetail() {
   const statusSteps = getStatusSteps();
 
   return (
-    <div className="min-h-screen bg-white font-cinematic text-zinc-900 pb-12">
+    <div className="min-h-screen bg-white font-cinematic text-zinc-900 pb-12" style={brandStyle(currentShop)}>
       {/* Navbar */}
       <nav className="bg-white border-b border-zinc-100 sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-6 lg:px-12 py-4">
           <div className="flex justify-between items-center h-12">
             <div className="flex items-center gap-6">
               <button
-                onClick={() => navigate('/orders')}
+                onClick={() => navigate(shopPath(order.shop_slug, '/orders'))}
                 className="hover:text-cinematic-dark transition-colors flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-zinc-500"
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                 </svg>
-                {user ? 'Back to Orders' : 'Back to Home'}
+                Back to Orders
               </button>
               <div className="hidden sm:block w-px h-6 bg-zinc-200"></div>
               <div className="hidden sm:block text-xl font-black tracking-tighter text-zinc-900 uppercase">
@@ -214,6 +222,10 @@ export default function OrderDetail() {
                   </div>
                 )}
               </div>
+            )}
+
+            {shopSlug && trackingToken && (
+              <SaveDetailsOffer shopSlug={shopSlug} order={order} trackingToken={trackingToken} />
             )}
 
             {/* Cancelled Alert */}
@@ -369,7 +381,7 @@ export default function OrderDetail() {
                   </div>
                 )}
                 <button
-                  onClick={() => navigate('/orders')}
+                  onClick={() => navigate(shopPath(order.shop_slug, '/orders'))}
                   className="w-full px-8 py-4 bg-white border border-zinc-200 text-zinc-900 font-black uppercase tracking-widest text-[10px] hover:bg-zinc-50 transition-colors"
                 >
                   Back to Orders

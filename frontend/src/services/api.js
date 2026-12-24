@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { isDemoActive, registerRequestCache } from '../demo/storage';
+import { removeShopData, shopToken, SHOP_SIGNED_OUT_EVENT } from '../utils/shopScope';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
 
@@ -23,10 +24,14 @@ api.defaults.adapter = async (config) => {
   return networkAdapter(config);
 };
 
+// Requests made for a buyer at a shop carry { shopSlug } and use the login for that shop.
+// All others use the seller portal's login. The two never stand in for each other.
+const at = (shopSlug) => ({ shopSlug });
+
 // Add token to requests if it exists
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('token');
+    const token = config.shopSlug ? shopToken(config.shopSlug) : localStorage.getItem('token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -41,7 +46,16 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401 && !isDemoActive()) {
+    const { config } = error;
+    // A 401 without a token is a wrong password or a page for signed-in users: nothing to sign out.
+    if (error.response?.status === 401 && config?.headers?.Authorization && !isDemoActive()) {
+      if (config.shopSlug) {
+        // The buyer stays on the page, as a guest.
+        removeShopData(config.shopSlug, 'session');
+        cache.clear();
+        window.dispatchEvent(new Event(SHOP_SIGNED_OUT_EVENT));
+        return Promise.reject(error);
+      }
       // Token expired or invalid
       localStorage.removeItem('token');
       localStorage.removeItem('user');
@@ -58,8 +72,8 @@ const cache = new Map();
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
 const cachedGet = async (url, config = {}) => {
-  // Use the full URL string as the cache key
-  const key = url;
+  // The same address can answer differently for each shop's login
+  const key = `${config.shopSlug || ''} ${url}`;
   if (cache.has(key)) {
     const { data, timestamp } = cache.get(key);
     if (Date.now() - timestamp < CACHE_TTL) {
@@ -72,7 +86,8 @@ const cachedGet = async (url, config = {}) => {
   return response;
 };
 
-registerRequestCache(() => cache.clear());
+export const clearRequestCache = () => cache.clear();
+registerRequestCache(clearRequestCache);
 
 // Any mutation clears the global cache so the next GET fetches fresh data
 const mutate = async (method, url, data, config = {}) => {
@@ -97,6 +112,32 @@ export const authService = {
     const response = await cachedGet('/auth/me');
     return response.data;
   },
+};
+
+// Optional accounts for buyers. Each one signs the buyer in at one shop.
+export const shopAccountService = {
+  signUp: async (shopSlug, details) => {
+    const response = await mutate('post', `/shops/${shopSlug}/account/signup`, details, at(shopSlug));
+    return response.data;
+  },
+
+  logIn: async (shopSlug, details) => {
+    const response = await mutate('post', `/shops/${shopSlug}/account/login`, details, at(shopSlug));
+    return response.data;
+  },
+
+  getMe: async (shopSlug) => {
+    const response = await api.get(`/shops/${shopSlug}/account/me`, at(shopSlug));
+    return response.data;
+  },
+};
+
+// With a shopSlug, the links in the emails lead back to that shop.
+export const passwordResetService = {
+  request: async (email, shopSlug) => (await mutate('post', '/password-reset/request', { email, shopSlug })).data,
+  verify: async (token) => (await api.get(`/password-reset/verify/${token}`)).data,
+  reset: async (token, newPassword, shopSlug) =>
+    (await mutate('post', '/password-reset/reset', { token, newPassword, shopSlug })).data,
 };
 
 // Seller endpoints
@@ -202,28 +243,24 @@ export const uploadService = {
 
 // Cart endpoints
 export const cartService = {
-  getCart: async () => {
-    const response = await cachedGet('/cart');
+  getCart: async (shopSlug) => {
+    const response = await cachedGet('/cart', at(shopSlug));
     return response.data;
   },
 
-  addToCart: async (productId, quantity) => {
-    const response = await mutate('post', '/cart/add', { productId, quantity });
+  addToCart: async (shopSlug, productId, quantity) => {
+    const response = await mutate('post', '/cart/add', { productId, quantity }, at(shopSlug));
     return response.data;
   },
 
-  updateCartItem: async (productId, quantity) => {
-    const response = await mutate('put', '/cart/update', { productId, quantity });
+  updateCartItem: async (shopSlug, productId, quantity) => {
+    const response = await mutate('put', '/cart/update', { productId, quantity }, at(shopSlug));
     return response.data;
   },
 
-  removeFromCart: async (productId) => {
-    const response = await mutate('delete', `/cart/remove/${productId}`);
-    return response.data;
-  },
-
-  clearCart: async () => {
-    const response = await mutate('delete', '/cart/clear');
+  removeFromCart: async (shopSlug, productId) => {
+    cache.clear();
+    const response = await api.delete(`/cart/remove/${productId}`, at(shopSlug));
     return response.data;
   },
 };
@@ -231,8 +268,8 @@ export const cartService = {
 // Order endpoints
 export const orderService = {
   // Buyer endpoints
-  createOrder: async (orderData) => {
-    const response = await mutate('post', '/orders/create', orderData);
+  createOrder: async (shopSlug, orderData) => {
+    const response = await mutate('post', '/orders/create', orderData, at(shopSlug));
     return response.data;
   },
 
@@ -247,7 +284,7 @@ export const orderService = {
   },
 
   getUserOrdersByShop: async (shopSlug) => {
-    const response = await cachedGet(`/orders/user/shop/${shopSlug}`);
+    const response = await cachedGet(`/orders/user/shop/${shopSlug}`, at(shopSlug));
     return response.data;
   },
 
@@ -330,8 +367,8 @@ export const analyticsService = {
 
 // Review endpoints
 export const reviewService = {
-  createReview: async (reviewData) => {
-    const response = await mutate('post', '/reviews', reviewData);
+  createReview: async (shopSlug, reviewData) => {
+    const response = await mutate('post', '/reviews', reviewData, at(shopSlug));
     return response.data;
   },
 
@@ -346,8 +383,8 @@ export const reviewService = {
     return response.data;
   },
 
-  getReviewableProducts: async () => {
-    const response = await cachedGet('/reviews/reviewable-products');
+  getReviewableProducts: async (shopSlug) => {
+    const response = await cachedGet('/reviews/reviewable-products', at(shopSlug));
     return response.data;
   },
 
@@ -361,8 +398,8 @@ export const reviewService = {
     return response.data;
   },
 
-  markReviewHelpful: async (reviewId) => {
-    const response = await mutate('post', `/reviews/${reviewId}/helpful`);
+  markReviewHelpful: async (shopSlug, reviewId) => {
+    const response = await mutate('post', `/reviews/${reviewId}/helpful`, {}, at(shopSlug));
     return response.data;
   },
 
@@ -377,7 +414,7 @@ export const reviewService = {
 // AI endpoints
 export const aiService = {
   chat: async (messages, shopSlug) => {
-    const response = await mutate('post', '/ai/chat', { messages, shopSlug });
+    const response = await mutate('post', '/ai/chat', { messages }, at(shopSlug));
     return response.data;
   },
 

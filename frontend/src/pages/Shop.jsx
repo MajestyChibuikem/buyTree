@@ -3,9 +3,12 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { productService, sellerService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useShopAccount } from '../context/ShopAccountContext';
+import { isDemoActive } from '../demo/storage';
 import { productCache, shopCache } from '../utils/cache';
 import ShopSEO from '../components/SEO/ShopSEO';
 import { brandStyle } from '../utils/brand';
+import { shopPath } from '../utils/shopScope';
 import ChatWidget from '../components/common/ChatWidget';
 import { motion as Motion, useScroll, useTransform } from 'framer-motion';
 
@@ -41,8 +44,10 @@ const FadeInScroll = ({ children, className }) => {
 export default function Shop() {
   const { shopSlug } = useParams();
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
-  const { currentShopItemCount } = useCart();
+  const { user } = useAuth();
+  const { customer, logOut } = useShopAccount();
+  const isOwner = user?.seller?.shop_slug === shopSlug;
+  const { itemCount } = useCart();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [shop, setShop] = useState(null);
@@ -204,50 +209,51 @@ export default function Shop() {
             )}
           </div>
           
-          <div className="flex items-center gap-4 pointer-events-auto">
-            <div className="flex items-center gap-2 bg-white/10 backdrop-blur-md px-2 py-2 border border-white/20 rounded-full">
+          <div className="flex items-center gap-2 sm:gap-4 pointer-events-auto">
+            <div className="flex items-center sm:gap-2 bg-white/10 backdrop-blur-md p-1.5 sm:p-2 border border-white/20 rounded-full">
               <button
-                onClick={() => navigate('/orders')}
-                className="px-4 py-2 text-white hover:bg-white/10 rounded-full text-xs font-bold tracking-widest uppercase transition-colors"
+                onClick={() => navigate(shopPath(shopSlug, '/orders'))}
+                className="px-2.5 sm:px-4 py-2 whitespace-nowrap text-white hover:bg-white/10 rounded-full text-[11px] sm:text-xs font-bold tracking-wide sm:tracking-widest uppercase transition-colors"
               >
-                Track Order
+                {customer ? 'My Orders' : 'Track Order'}
               </button>
-              {user ? (
-                <>
-                  <button
-                    onClick={() => navigate(user.role === 'admin' ? '/admin/dashboard' : '/seller/dashboard')}
-                    className="px-4 py-2 text-white hover:bg-white/10 rounded-full text-xs font-bold tracking-widest uppercase transition-colors"
-                  >
-                    Dashboard
-                  </button>
-                  <button
-                    onClick={logout}
-                    className="px-4 py-2 text-white/60 hover:text-white hover:bg-white/10 rounded-full text-xs font-bold tracking-widest uppercase transition-colors"
-                  >
-                    Logout
-                  </button>
-                </>
-              ) : (
+              {isOwner && (
                 <button
-                  onClick={() => navigate('/login')}
-                  className="px-4 py-2 text-white hover:bg-white/10 rounded-full text-xs font-bold tracking-widest uppercase transition-colors"
+                  onClick={() => navigate('/seller/dashboard')}
+                  className="px-2.5 sm:px-4 py-2 whitespace-nowrap text-white hover:bg-white/10 rounded-full text-[11px] sm:text-xs font-bold tracking-wide sm:tracking-widest uppercase transition-colors"
                 >
-                  Seller Login
+                  Dashboard
+                </button>
+              )}
+              {customer && (
+                <button
+                  onClick={logOut}
+                  className="px-2.5 sm:px-4 py-2 whitespace-nowrap text-white/60 hover:text-white hover:bg-white/10 rounded-full text-[11px] sm:text-xs font-bold tracking-wide sm:tracking-widest uppercase transition-colors"
+                >
+                  Log out
+                </button>
+              )}
+              {!customer && !isOwner && (
+                <button
+                  onClick={() => navigate(shopPath(shopSlug, '/login'))}
+                  className="px-2.5 sm:px-4 py-2 whitespace-nowrap text-white hover:bg-white/10 rounded-full text-[11px] sm:text-xs font-bold tracking-wide sm:tracking-widest uppercase transition-colors"
+                >
+                  Log in
                 </button>
               )}
             </div>
 
             <button
-              onClick={() => navigate('/cart')}
-              className="relative w-12 h-12 flex items-center justify-center bg-white text-zinc-900 hover:bg-cinematic-light rounded-full transition-colors shadow-lg"
+              onClick={() => navigate(shopPath(shopSlug, '/cart'))}
+              className="relative shrink-0 w-12 h-12 flex items-center justify-center bg-white text-zinc-900 hover:bg-cinematic-light rounded-full transition-colors shadow-lg"
               title="Cart"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
               </svg>
-              {currentShopItemCount > 0 && (
+              {itemCount > 0 && (
                 <span className="absolute -top-2 -right-2 bg-cinematic-dark text-white text-[10px] font-black rounded-full h-6 w-6 flex items-center justify-center border-2 border-white">
-                  {currentShopItemCount > 99 ? '99+' : currentShopItemCount}
+                  {itemCount > 99 ? '99+' : itemCount}
                 </span>
               )}
             </button>
@@ -441,7 +447,8 @@ export default function Shop() {
           </div>
         </main>
       </div>
-      <ChatWidget shopSlug={shopSlug} />
+      {/* The chat needs a login (each message costs money), so visitors aren't shown it. */}
+      {(customer || isDemoActive()) && <ChatWidget shopSlug={shopSlug} />}
     </>
   );
 }

@@ -97,7 +97,7 @@ function DemoMenu({ shop }) {
   useEscapeKey(open, () => setOpen(false));
   const navigate = useNavigate();
   const location = useLocation();
-  const onShop = location.pathname.startsWith('/shop/') || ['/cart', '/checkout'].includes(location.pathname);
+  const onShop = location.pathname.startsWith('/shop/');
 
   const go = (to) => {
     setOpen(false);

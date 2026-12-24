@@ -81,6 +81,7 @@ const cartRoutes = require('./routes/cart.routes');
 const orderRoutes = require('./routes/order.routes');
 const analyticsRoutes = require('./routes/analytics.routes');
 const reviewRoutes = require('./routes/review.routes');
+const shopAccountRoutes = require('./routes/shopAccount.routes');
 const passwordResetRoutes = require('./routes/passwordReset.routes');
 const adminRoutes = require('./routes/admin.routes');
 const aiRoutes = require('./routes/ai.routes');
@@ -89,6 +90,7 @@ const disputeRoutes = require('./routes/dispute.routes');
 // Routes. Each router adds tighter limits to its sensitive endpoints
 // (middleware/rateLimits.js); everything also falls under the general limit.
 app.use('/api/auth', authRoutes);
+app.use('/api/shops', shopAccountRoutes);
 app.use('/api/password-reset', passwordResetRoutes);
 app.use('/api/sellers', sellerRoutes);
 app.use('/api/products', productRoutes);

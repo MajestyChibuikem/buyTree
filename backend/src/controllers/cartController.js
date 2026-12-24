@@ -1,27 +1,23 @@
 const db = require('../config/database');
 
+// The cart of a buyer signed in at a shop. A buyer has one cart row, but everything here
+// only sees and changes the items of req.shop, the shop they are signed in at.
+
+const getCartId = async (userId) => {
+  const { rows } = await db.query(
+    `INSERT INTO carts (user_id) VALUES ($1)
+     ON CONFLICT (user_id) DO UPDATE SET updated_at = CURRENT_TIMESTAMP
+     RETURNING id`,
+    [userId]
+  );
+  return rows[0].id;
+};
+
 // Get user's cart with items
 const getCart = async (req, res) => {
   try {
     const userId = req.user.id;
-
-    // Get or create cart for user
-    let cartResult = await db.query(
-      'SELECT id FROM carts WHERE user_id = $1',
-      [userId]
-    );
-
-    let cartId;
-    if (cartResult.rows.length === 0) {
-      // Create cart if doesn't exist
-      const newCart = await db.query(
-        'INSERT INTO carts (user_id) VALUES ($1) RETURNING id',
-        [userId]
-      );
-      cartId = newCart.rows[0].id;
-    } else {
-      cartId = cartResult.rows[0].id;
-    }
+    const cartId = await getCartId(userId);
 
     // Get cart items with product details
     const itemsResult = await db.query(
@@ -41,8 +37,9 @@ const getCart = async (req, res) => {
       JOIN products p ON ci.product_id = p.id
       JOIN sellers s ON p.seller_id = s.id
       WHERE ci.cart_id = $1 AND p.deleted_at IS NULL
+        AND s.id = $2
       ORDER BY ci.created_at DESC`,
-      [cartId]
+      [cartId, req.shop.id]
     );
 
     res.json({
@@ -77,8 +74,8 @@ const addToCart = async (req, res) => {
 
     // Check if product exists and is available
     const productResult = await db.query(
-      'SELECT id, quantity_available FROM products WHERE id = $1 AND deleted_at IS NULL',
-      [productId]
+      'SELECT id, quantity_available FROM products WHERE id = $1 AND seller_id = $2 AND deleted_at IS NULL',
+      [productId, req.shop.id]
     );
 
     if (productResult.rows.length === 0) {
@@ -96,51 +93,7 @@ const addToCart = async (req, res) => {
       });
     }
 
-    // Get or create cart
-    let cartResult = await db.query(
-      'SELECT id FROM carts WHERE user_id = $1',
-      [userId]
-    );
-
-    let cartId;
-    if (cartResult.rows.length === 0) {
-      const newCart = await db.query(
-        'INSERT INTO carts (user_id) VALUES ($1) RETURNING id',
-        [userId]
-      );
-      cartId = newCart.rows[0].id;
-    } else {
-      cartId = cartResult.rows[0].id;
-    }
-
-    // SHOP ISOLATION: Check existing cart items for shop consistency
-    const existingItems = await db.query(
-      `SELECT ci.*, p.seller_id
-       FROM cart_items ci
-       JOIN products p ON ci.product_id = p.id
-       WHERE ci.cart_id = $1`,
-      [cartId]
-    );
-
-    if (existingItems.rows.length > 0) {
-      const existingShopId = existingItems.rows[0].seller_id;
-
-      // Check new product's shop
-      const newProductShop = await db.query(
-        'SELECT seller_id FROM products WHERE id = $1',
-        [productId]
-      );
-
-      const newShopId = newProductShop.rows[0].seller_id;
-
-      if (existingShopId !== newShopId) {
-        return res.status(400).json({
-          success: false,
-          message: 'Cart can only contain items from one shop. Please clear your cart first.',
-          code: 'MULTI_SHOP_CART_ERROR'
-        });
-      }
-    }
+    const cartId = await getCartId(userId);
 
     // Check if item already in cart
     const existingItem = await db.query(
@@ -221,8 +174,8 @@ const updateCartItem = async (req, res) => {
 
     // Check product availability
     const productResult = await db.query(
-      'SELECT quantity_available FROM products WHERE id = $1 AND deleted_at IS NULL',
-      [productId]
+      'SELECT quantity_available FROM products WHERE id = $1 AND seller_id = $2 AND deleted_at IS NULL',
+      [productId, req.shop.id]
     );
 
     if (productResult.rows.length === 0) {
@@ -295,8 +248,10 @@ const removeFromCart = async (req, res) => {
 
     // Remove item
     const result = await db.query(
-      'DELETE FROM cart_items WHERE cart_id = $1 AND product_id = $2 RETURNING id',
-      [cartId, productId]
+      `DELETE FROM cart_items ci USING products p
+       WHERE ci.product_id = p.id AND ci.cart_id = $1 AND ci.product_id = $2 AND p.seller_id = $3
+       RETURNING ci.id`,
+      [cartId, productId, req.shop.id]
     );
 
     if (result.rows.length === 0) {
@@ -346,8 +301,11 @@ const clearCart = async (req, res) => {
 
     const cartId = cartResult.rows[0].id;
 
-    // Delete all cart items
-    await db.query('DELETE FROM cart_items WHERE cart_id = $1', [cartId]);
+    await db.query(
+      `DELETE FROM cart_items ci USING products p
+       WHERE ci.product_id = p.id AND ci.cart_id = $1 AND p.seller_id = $2`,
+      [cartId, req.shop.id]
+    );
 
     // Update cart timestamp
     await db.query(

@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { useShopContext } from '../../context/ShopContext';
 import { reviewService } from '../../services/api';
 
 export default function ReviewForm({ productId, orderId, productName, trackingToken, onReviewSubmitted, onCancel }) {
+  const { shopSlug } = useShopContext();
   const [formData, setFormData] = useState({
     rating: 0,
     title: '',
@@ -23,7 +25,7 @@ export default function ReviewForm({ productId, orderId, productName, trackingTo
 
     try {
       setSubmitting(true);
-      await reviewService.createReview({
+      await reviewService.createReview(shopSlug, {
         productId,
         orderId,
         rating: formData.rating,

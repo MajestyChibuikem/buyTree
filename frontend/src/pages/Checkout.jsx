@@ -1,71 +1,45 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
+import { useShopAccount } from '../context/ShopAccountContext';
+import { isDemoActive } from '../demo/storage';
 import { useShopContext } from '../context/ShopContext';
 import { orderService } from '../services/api';
+import { brandStyle } from '../utils/brand';
+import { readShopData, shopPath, writeShopData } from '../utils/shopScope';
 
 export default function Checkout() {
   const navigate = useNavigate();
-  const location = useLocation();
-  const { user } = useAuth();
-  const { currentShop } = useShopContext();
-  const { cartItems, getCartTotal, clearCart, syncPendingUpdates } = useCart();
+  const { customer } = useShopAccount();
+  const { shopSlug, currentShop } = useShopContext();
+  const { cartItems, loading: cartLoading, cartTotal: total } = useCart();
   const [loading, setLoading] = useState(false);
 
-  const loadSavedDeliveryDetails = () => {
-    try {
-      const saved = localStorage.getItem('buytree_delivery_details');
-      if (saved) {
-        return JSON.parse(saved);
-      }
-    } catch (error) {
-      console.error('Failed to load delivery details:', error);
-    }
+  // Saved per shop: what a buyer types at one shop isn't shown at another, unless they
+  // log in, which fills the gaps from their last order.
+  const [deliveryDetails, setDeliveryDetails] = useState(() => {
+    const typedHere = readShopData(shopSlug, 'delivery', {});
+    const pick = (field) => typedHere[field] || customer?.delivery?.[field] || '';
     return {
-      name: '',
-      email: '',
-      phone: '',
-      address: '',
+      name: pick('name'),
+      email: typedHere.email || '',
+      phone: pick('phone'),
+      address: pick('address'),
       notes: '',
     };
-  };
-
-  const [deliveryDetails, setDeliveryDetails] = useState(loadSavedDeliveryDetails());
-  const selectedSellerId = location.state?.sellerId;
-
-  const checkoutItems = selectedSellerId
-    ? cartItems.filter(item => item.seller_id === selectedSellerId)
-    : cartItems;
+  });
 
   useEffect(() => {
-    const syncCart = async () => {
-      await syncPendingUpdates();
-    };
-    syncCart();
-  }, [syncPendingUpdates]);
+    // After a reload (e.g. coming back from Paystack) the cart isn't there yet; don't bounce the buyer.
+    if (cartLoading) return;
 
-  useEffect(() => {
-    if (!currentShop) {
-      if (cartItems.length > 0 && cartItems[0].shop_slug) {
-        navigate(`/shop/${cartItems[0].shop_slug}`);
-        return;
-      }
-      navigate('/cart');
-      return;
-    }
-
-    if (cartItems.length === 0 || checkoutItems.length === 0) {
-      navigate('/cart');
-      return;
-    }
-
-    const total = checkoutItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-    if (total < 4000) {
+    if (cartItems.length === 0) {
+      navigate(shopPath(shopSlug, '/cart'), { replace: true });
+    } else if (total < 4000) {
       alert('Minimum order value is ₦4,000');
-      navigate('/cart');
+      navigate(shopPath(shopSlug, '/cart'), { replace: true });
     }
-  }, [cartItems, checkoutItems, currentShop, navigate]);
+  }, [cartLoading, cartItems, total, shopSlug, navigate]);
 
   const formatPrice = (price) => {
     return new Intl.NumberFormat('en-NG', {
@@ -82,18 +56,8 @@ export default function Checkout() {
     };
     setDeliveryDetails(updated);
 
-    try {
-      const toSave = {
-        name: updated.name,
-        email: updated.email || '',
-        phone: updated.phone,
-        address: updated.address,
-        notes: '',
-      };
-      localStorage.setItem('buytree_delivery_details', JSON.stringify(toSave));
-    } catch (error) {
-      console.error('Failed to save delivery details:', error);
-    }
+    const { name: fullName, email, phone, address } = updated;
+    writeShopData(shopSlug, 'delivery', { name: fullName, email, phone, address });
   };
 
   const validateForm = () => {
@@ -101,7 +65,7 @@ export default function Checkout() {
       alert('Please enter your full name');
       return false;
     }
-    if (!user) {
+    if (!customer) {
       if (!deliveryDetails.email || !deliveryDetails.email.trim()) {
         alert('Please enter your email address');
         return false;
@@ -133,25 +97,16 @@ export default function Checkout() {
     setLoading(true);
 
     try {
-      const itemsBySeller = checkoutItems.reduce((acc, item) => {
-        const sellerId = item.seller_id;
-        if (!acc[sellerId]) {
-          acc[sellerId] = [];
-        }
-        acc[sellerId].push({
-          productId: item.product_id,
-          quantity: item.quantity,
-          price: item.price,
-        });
-        return acc;
-      }, {});
+      // One payment covers one shop, and this cart only ever holds one shop's items.
+      const orders = [{
+        sellerId: cartItems[0].seller_id,
+        items: cartItems.map((item) => ({ productId: item.product_id, quantity: item.quantity })),
+      }];
 
-      const orders = Object.entries(itemsBySeller).map(([sellerId, items]) => ({
-        sellerId: parseInt(sellerId),
-        items,
-      }));
-
-      const response = await orderService.createOrder({ orders, deliveryDetails });
+      const response = await orderService.createOrder(shopSlug, {
+        orders,
+        deliveryDetails: { ...deliveryDetails, email: customer?.email || deliveryDetails.email },
+      });
 
       if (response.success) {
         window.location.href = response.data.authorization_url;
@@ -166,31 +121,18 @@ export default function Checkout() {
     }
   };
 
-  const itemsBySeller = checkoutItems.reduce((acc, item) => {
-    const sellerId = item.seller_id;
-    if (!acc[sellerId]) {
-      acc[sellerId] = {
-        shopName: item.shop_name,
-        items: [],
-      };
-    }
-    acc[sellerId].items.push(item);
-    return acc;
-  }, {});
-
-  const sellerGroups = Object.values(itemsBySeller);
-  const total = checkoutItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+  const shopName = currentShop?.shop_name || cartItems[0]?.shop_name;
   const platformFee = total * 0.05;
 
   return (
-    <div className="min-h-screen bg-white font-cinematic text-zinc-900 flex flex-col">
+    <div className="min-h-screen bg-white font-cinematic text-zinc-900 flex flex-col" style={brandStyle(currentShop)}>
       {/* Navbar */}
       <nav className="bg-white border-b border-zinc-100 z-40">
         <div className="max-w-7xl mx-auto px-6 lg:px-12 py-4">
           <div className="flex justify-between items-center h-12">
             <div className="flex items-center gap-6">
               <button
-                onClick={() => navigate('/cart')}
+                onClick={() => navigate(shopPath(shopSlug, '/cart'))}
                 className="hover:text-cinematic-dark transition-colors flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-zinc-500"
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -213,12 +155,23 @@ export default function Checkout() {
           {/* Form */}
           <div className="lg:col-span-7 xl:col-span-8">
             <h1 className="text-4xl font-black tracking-tighter text-zinc-900 mb-2 uppercase">Delivery</h1>
-            {selectedSellerId && (
-              <p className="text-xs font-bold uppercase tracking-widest text-zinc-400 mb-12">
-                Checking out from {sellerGroups[0]?.shopName}
-              </p>
-            )}
-            {!selectedSellerId && <div className="mb-12" />}
+            <p className="text-xs font-bold uppercase tracking-widest text-zinc-400 min-h-4">{shopName}</p>
+            <p className="text-sm text-zinc-500 mt-3 mb-14">
+              {customer ? (
+                <>Ordering as <span className="font-bold text-zinc-900 [overflow-wrap:anywhere]">{customer.email}</span></>
+              ) : !isDemoActive() && (
+                <>
+                  No account needed. Bought before?{' '}
+                  <Link
+                    to={`${shopPath(shopSlug, '/login')}?next=/checkout`}
+                    className="font-bold text-zinc-900 underline underline-offset-4 hover:text-cinematic-dark"
+                  >
+                    Log in
+                  </Link>{' '}
+                  to fill in your details.
+                </>
+              )}
+            </p>
 
             <form className="space-y-12">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-12">
@@ -261,7 +214,7 @@ export default function Checkout() {
                 </div>
               </div>
 
-              {!user && (
+              {!customer && (
                 <div className="relative">
                   <input
                     type="email"
@@ -277,7 +230,7 @@ export default function Checkout() {
                     htmlFor="email" 
                     className="absolute left-0 top-3 text-sm font-bold uppercase tracking-widest text-zinc-400 transition-all peer-focus:-top-6 peer-focus:text-xs peer-focus:text-cinematic-dark peer-[:not(:placeholder-shown)]:-top-6 peer-[:not(:placeholder-shown)]:text-xs peer-[:not(:placeholder-shown)]:text-zinc-900"
                   >
-                    Email Address (For Order Tracking) *
+                    Email (for tracking) *
                   </label>
                 </div>
               )}
@@ -327,21 +280,17 @@ export default function Checkout() {
               <h2 className="text-xl font-black uppercase tracking-widest text-zinc-900 mb-8 border-b-2 border-zinc-900 pb-4">Order Summary</h2>
 
               <div className="space-y-6 mb-8">
-                {sellerGroups.map((sellerGroup, idx) => (
-                  <div key={idx} className="border-b border-zinc-200 pb-6 last:border-0 last:pb-0">
-                    <p className="text-xs font-bold uppercase tracking-widest text-zinc-900 mb-4">{sellerGroup.shopName}</p>
-                    <div className="space-y-3">
-                      {sellerGroup.items.map((item) => (
-                        <div key={item.id} className="flex justify-between items-start text-sm">
-                          <span className="font-medium text-zinc-600 mr-4 leading-snug">
-                            {item.quantity} × {item.name}
-                          </span>
-                          <span className="font-bold text-zinc-900 shrink-0">{formatPrice(item.price * item.quantity)}</span>
-                        </div>
-                      ))}
+                <p className="text-xs font-bold uppercase tracking-widest text-zinc-900">{shopName}</p>
+                <div className="space-y-3">
+                  {cartItems.map((item) => (
+                    <div key={item.product_id} className="flex justify-between items-start text-sm">
+                      <span className="font-medium text-zinc-600 mr-4 leading-snug">
+                        {item.quantity} × {item.name}
+                      </span>
+                      <span className="font-bold text-zinc-900 shrink-0">{formatPrice(item.price * item.quantity)}</span>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
 
               <div className="space-y-4 mb-8 bg-white p-6 border border-zinc-100">

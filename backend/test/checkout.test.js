@@ -296,7 +296,7 @@ describe('signed-in buyers', () => {
     const p = await createProduct(t.db, seller.id, { price: 4500 });
     const buyer = await createUser(t.db);
 
-    const { status, body } = await checkout(seller, [[p, 1]], guestDelivery({ email: undefined }), t.tokenFor(buyer.id));
+    const { status, body } = await checkout(seller, [[p, 1]], guestDelivery({ email: undefined }), t.shopTokenFor(buyer.id, seller.id));
     assert.equal(status, 200, JSON.stringify(body));
     t.paystack.markPaid(body.data.reference);
     await verify(body.data.reference);

@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ShopContextProvider } from './context/ShopContext';
 import { CartProvider } from './context/CartContext';
+import { ShopAccountProvider } from './context/ShopAccountContext';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import Landing from './pages/Landing';
 import Login from './pages/Login';
@@ -18,6 +19,7 @@ import Cart from './pages/Cart';
 import Checkout from './pages/Checkout';
 import PaymentCallback from './pages/PaymentCallback';
 import Orders from './pages/Orders';
+import ShopLogin from './pages/ShopLogin';
 import OrderDetail from './pages/OrderDetail';
 import SellerOrders from './pages/SellerOrders';
 import SellerOrderManagement from './pages/SellerOrderManagement';
@@ -61,6 +63,7 @@ function App() {
       <ScrollToTop />
       <AuthProvider>
         <ShopContextProvider>
+          <ShopAccountProvider>
           <CartProvider>
             <Routes>
           <Route path="/login" element={<Login />} />
@@ -72,15 +75,18 @@ function App() {
           {/* Shop pages - public */}
           <Route path="/shop/:shopSlug" element={<Shop />} />
           <Route path="/shop/:shopSlug/product/:productSlug" element={<ProductDetail />} />
-          {/* Cart - accessible to all users (guests and authenticated) */}
-          <Route path="/cart" element={<Cart />} />
-          {/* Checkout - public/guest access supported */}
-          <Route path="/checkout" element={<Checkout />} />
+          {/* Each shop has its own cart, checkout and orders. No account needed. */}
+          <Route path="/shop/:shopSlug/cart" element={<Cart />} />
+          <Route path="/shop/:shopSlug/checkout" element={<Checkout />} />
+          <Route path="/shop/:shopSlug/orders" element={<Orders />} />
+          <Route path="/shop/:shopSlug/orders/:trackingToken" element={<OrderDetail />} />
+          <Route path="/shop/:shopSlug/login" element={<ShopLogin key="login" mode="login" />} />
+          <Route path="/shop/:shopSlug/signup" element={<ShopLogin key="signup" mode="signup" />} />
           {/* Payment callback - public/guest access supported */}
           <Route path="/payment/callback" element={<PaymentCallback />} />
-          {/* Public Order tracking page for guest orders */}
+          {/* Tracking links in emails; opens the order inside its shop */}
           <Route path="/orders/track/:trackingToken" element={<OrderDetail />} />
-          {/* Orders - public guest dashboard & lookup */}
+          {/* Order lookup outside any shop */}
           <Route path="/orders" element={<Orders />} />
 
           {/* Home page */}
@@ -181,6 +187,7 @@ function App() {
               </Suspense>
             )}
           </CartProvider>
+          </ShopAccountProvider>
         </ShopContextProvider>
       </AuthProvider>
     </Router>

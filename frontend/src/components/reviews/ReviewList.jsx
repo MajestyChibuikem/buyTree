@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import { reviewService } from '../../services/api';
-import { useAuth } from '../../context/AuthContext';
+import { useShopAccount } from '../../context/ShopAccountContext';
+import { useShopContext } from '../../context/ShopContext';
 
 export default function ReviewList({ productId }) {
-  const { user } = useAuth();
+  const { shopSlug } = useShopContext();
+  const { customer } = useShopAccount();
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [ratingBreakdown, setRatingBreakdown] = useState([]);
@@ -35,13 +37,13 @@ export default function ReviewList({ productId }) {
   };
 
   const handleMarkHelpful = async (reviewId) => {
-    if (!user) {
+    if (!customer) {
       alert('Please login to mark reviews as helpful');
       return;
     }
 
     try {
-      await reviewService.markReviewHelpful(reviewId);
+      await reviewService.markReviewHelpful(shopSlug, reviewId);
       // Refresh reviews
       fetchReviews();
     } catch (error) {
@@ -233,7 +235,7 @@ export default function ReviewList({ productId }) {
                       ? 'text-green-600 font-medium'
                       : 'text-gray-600 hover:text-green-600'
                   }`}
-                  disabled={!user}
+                  disabled={!customer}
                 >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path

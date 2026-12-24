@@ -4,11 +4,11 @@
 // instead of the real backend, so the real pages run unchanged.
 
 import { productCache, shopCache } from '../utils/cache';
+import { removeShopData } from '../utils/shopScope';
 
 const STATE_KEY = 'buytree_demo_state_v1';
 const ACTIVE_KEY = 'buytree_demo_active';
 const BACKUP_KEY = 'buytree_demo_session_backup';
-const GUEST_CART_KEY = 'buytree_guest_cart';
 
 export const DEMO_TOKEN = 'buytree-demo-session';
 
@@ -102,13 +102,19 @@ function signIn(state) {
   localStorage.setItem(ACTIVE_KEY, '1');
   localStorage.setItem('token', DEMO_TOKEN);
   localStorage.setItem('user', JSON.stringify(demoUser(state)));
-  localStorage.removeItem(GUEST_CART_KEY);
   clearRequestCache();
   productCache.clearAll();
   shopCache.clearAll();
 }
 
+// What the visitor did as a buyer in an earlier demo shop, which may have had the same name.
+const clearBuyerData = (state) => {
+  if (!state) return;
+  ['cart', 'delivery', 'orders'].forEach((name) => removeShopData(state.shop.shop_slug, name));
+};
+
 export function startDemo(state) {
+  clearBuyerData(state);
   saveState(state);
   signIn(state);
 }
@@ -125,8 +131,10 @@ export function exitDemo({ discard = false } = {}) {
   localStorage.removeItem(ACTIVE_KEY);
   localStorage.removeItem('token');
   localStorage.removeItem('user');
-  localStorage.removeItem(GUEST_CART_KEY);
-  if (discard) localStorage.removeItem(STATE_KEY);
+  if (discard) {
+    clearBuyerData(loadState());
+    localStorage.removeItem(STATE_KEY);
+  }
 
   const backup = localStorage.getItem(BACKUP_KEY);
   if (backup) {

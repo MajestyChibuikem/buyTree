@@ -49,7 +49,10 @@ async function startTestApp({ rateLimits = false } = {}) {
     return { status: res.status, body: parsed, headers: res.headers };
   };
 
+  /** A seller or admin signed in to BuyTree. */
   const tokenFor = (userId) => jwt.sign({ id: userId }, JWT_SECRET, { expiresIn: '1h' });
+  /** A buyer signed in at one shop. */
+  const shopTokenFor = (userId, shopId) => jwt.sign({ id: userId, shop: shopId }, JWT_SECRET, { expiresIn: '1h' });
 
   /** Send a correctly signed Paystack webhook. */
   const sendWebhook = (event, { signature } = {}) => {
@@ -65,7 +68,7 @@ async function startTestApp({ rateLimits = false } = {}) {
     await database.drop();
   };
 
-  return { db, paystack, request, tokenFor, sendWebhook, close };
+  return { db, paystack, request, tokenFor, shopTokenFor, sendWebhook, close };
 }
 
 module.exports = { startTestApp };

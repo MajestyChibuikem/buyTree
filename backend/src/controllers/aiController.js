@@ -6,14 +6,14 @@ const logger = new Logger('AIController');
 // POST /api/ai/chat
 const chat = async (req, res) => {
   try {
-    const { messages, shopSlug } = req.body;
+    const { messages } = req.body;
     const userId = req.user?.id || null;
 
     if (!messages || !Array.isArray(messages) || messages.length === 0) {
       return res.status(400).json({ success: false, message: 'messages array is required' });
     }
 
-    const result = await aiService.chat(messages, userId, shopSlug);
+    const result = await aiService.chat(messages, userId, req.shop.shop_slug);
     res.json({ success: true, data: result });
   } catch (error) {
     logger.error('chat endpoint error', error);

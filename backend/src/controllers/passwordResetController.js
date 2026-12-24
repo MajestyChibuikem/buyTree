@@ -20,10 +20,17 @@ const generateResetToken = () => {
   return crypto.randomBytes(32).toString('hex');
 };
 
+// Someone who came from a shop goes back to that shop's login, not the seller portal.
+const findShopSlug = async (shopSlug) => {
+  if (typeof shopSlug !== 'string' || !shopSlug) return null;
+  const { rows } = await db.query('SELECT shop_slug FROM sellers WHERE shop_slug = $1', [shopSlug]);
+  return rows[0]?.shop_slug || null;
+};
+
 // Request password reset
 const requestPasswordReset = async (req, res) => {
   try {
-    const { email } = req.body;
+    const { email, shopSlug } = req.body;
 
     if (!email) {
       return res.status(400).json({
@@ -67,7 +74,8 @@ const requestPasswordReset = async (req, res) => {
     );
 
     // Send reset email
-    const resetUrl = `${process.env.FRONTEND_URL}/reset-password?token=${resetToken}`;
+    const shop = await findShopSlug(shopSlug);
+    const resetUrl = `${process.env.FRONTEND_URL}/reset-password?token=${resetToken}${shop ? `&shop=${encodeURIComponent(shop)}` : ''}`;
 
     try {
       const transporter = createTransporter();
@@ -209,7 +217,7 @@ const verifyResetToken = async (req, res) => {
 // Reset password
 const resetPassword = async (req, res) => {
   try {
-    const { token, newPassword } = req.body;
+    const { token, newPassword, shopSlug } = req.body;
 
     if (!token || !newPassword) {
       return res.status(400).json({
@@ -249,7 +257,7 @@ const resetPassword = async (req, res) => {
 
     // Update user password
     await db.query(
-      'UPDATE users SET password = $1 WHERE id = $2',
+      'UPDATE users SET password_hash = $1 WHERE id = $2',
       [hashedPassword, tokenData.user_id]
     );
 
@@ -260,6 +268,8 @@ const resetPassword = async (req, res) => {
     );
 
     // Send confirmation email
+    const shop = await findShopSlug(shopSlug);
+    const loginUrl = `${process.env.FRONTEND_URL}${shop ? `/shop/${encodeURIComponent(shop)}` : ''}/login`;
     try {
       const transporter = createTransporter();
 
@@ -289,7 +299,7 @@ const resetPassword = async (req, res) => {
                 </div>
 
                 <div style="text-align: center; margin: 30px 0;">
-                  <a href="${process.env.FRONTEND_URL}/login"
+                  <a href="${loginUrl}"
                      style="background: #059669; color: white; padding: 14px 30px; text-decoration: none; border-radius: 8px; display: inline-block; font-weight: bold;">
                     Log In to BuyTree
                   </a>

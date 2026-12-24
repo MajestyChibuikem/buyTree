@@ -1,18 +1,13 @@
 const bcrypt = require('bcrypt');
-const jwt = require('jsonwebtoken');
 const db = require('../config/database');
+const { signPortalToken } = require('../middleware/auth');
 
-// Generate JWT token
-const generateToken = (userId) => {
-  return jwt.sign({ id: userId }, process.env.JWT_SECRET, {
-    expiresIn: '7d' // Token valid for 7 days
-  });
-};
+// The seller portal's accounts. Buyers' optional accounts are in shopAccountController.js.
 
 // Signup
 const signup = async (req, res) => {
   try {
-    const { email, password, firstName, lastName, phone, registeredViaShopSlug } = req.body;
+    const { email, password, firstName, lastName, phone } = req.body;
 
     // Validation
     if (!email || !password) {
@@ -56,30 +51,18 @@ const signup = async (req, res) => {
     const saltRounds = 10;
     const passwordHash = await bcrypt.hash(password, saltRounds);
 
-    // Lookup seller_id from shop_slug if provided
-    let registeredViaShopId = null;
-    if (registeredViaShopSlug) {
-      const sellerResult = await db.query(
-        'SELECT id FROM sellers WHERE shop_slug = $1',
-        [registeredViaShopSlug]
-      );
-      if (sellerResult.rows.length > 0) {
-        registeredViaShopId = sellerResult.rows[0].id;
-      }
-    }
-
-    // Insert user with shop tracking and default to seller role
+    // Everyone who signs up here is a seller
     const result = await db.query(
-      `INSERT INTO users (email, password_hash, first_name, last_name, phone, registered_via_shop_id, role)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO users (email, password_hash, first_name, last_name, phone, role)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING id, email, first_name, last_name, phone, role, created_at`,
-      [email.toLowerCase(), passwordHash, firstName, lastName, phone, registeredViaShopId, 'seller']
+      [email.toLowerCase(), passwordHash, firstName, lastName, phone, 'seller']
     );
 
     const user = result.rows[0];
 
     // Generate token
-    const token = generateToken(user.id);
+    const token = signPortalToken(user.id);
 
     res.status(201).json({
       success: true,
@@ -157,7 +140,7 @@ const login = async (req, res) => {
     }
 
     // Generate token
-    const token = generateToken(user.id);
+    const token = signPortalToken(user.id);
 
     res.json({
       success: true,

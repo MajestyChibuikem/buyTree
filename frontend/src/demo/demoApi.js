@@ -246,28 +246,6 @@ async function uploadedImage(file) {
   }
 }
 
-function cartItems(state) {
-  return state.cart
-    .map((line) => {
-      const product = state.products.find((p) => p.id === line.product_id && !p.deleted_at);
-      if (!product) return null;
-      return {
-        id: line.id,
-        product_id: product.id,
-        quantity: line.quantity,
-        name: product.name,
-        price: product.price,
-        quantity_available: product.quantity_available,
-        image_urls: product.image_urls,
-        slug: product.slug,
-        seller_id: state.shop.id,
-        shop_name: state.shop.shop_name,
-        shop_slug: state.shop.shop_slug,
-      };
-    })
-    .filter(Boolean);
-}
-
 function suggestCategory(text) {
   const t = text.toLowerCase();
   const rules = [
@@ -291,6 +269,8 @@ const on = (method, pattern, handler) => routes.push({ method, parts: pattern.sp
 
 on('get', '/auth/me', () => ok({ user: demoUser(requireState()) }));
 on('post', '/auth/login', () => fail(400, 'You are in the demo. Exit the demo to sign in to a real account.', 'IN_DEMO'));
+on('post', '/shops/:slug/account/login', () => fail(400, "Shop logins aren't part of the demo. Buyers can always check out without one.", 'IN_DEMO'));
+on('post', '/shops/:slug/account/signup', () => fail(400, "Shop accounts aren't part of the demo. Buyers can always check out without one.", 'IN_DEMO'));
 on('post', '/auth/signup', () => fail(400, 'You are in the demo. Exit the demo to create a real account.', 'IN_DEMO'));
 
 on('get', '/sellers/profile/me', () => {
@@ -355,7 +335,6 @@ on('put', '/products/:id', ({ params, body }) => {
 on('delete', '/products/:id', ({ params }) => {
   change((state) => {
     findProduct(state, params.id).deleted_at = new Date().toISOString();
-    state.cart = state.cart.filter((line) => line.product_id !== Number(params.id));
   });
   return ok(null, { message: 'Product deleted successfully' });
 });
@@ -373,46 +352,6 @@ on('post', '/upload/images', async ({ body }) => {
   const images = [];
   for (const file of files) images.push({ url: await uploadedImage(file), publicId: `demo-${Date.now()}` });
   return ok({ images }, { message: 'Images uploaded successfully' });
-});
-
-on('get', '/cart', () => {
-  const state = requireState();
-  return ok({ cart: { id: 1 }, items: cartItems(state) });
-});
-on('post', '/cart/add', ({ body }) => {
-  const quantity = Math.max(1, parseInt(body.quantity, 10) || 1);
-  change((state) => {
-    const product = findProduct(state, body.productId);
-    const line = state.cart.find((l) => l.product_id === product.id);
-    const wanted = (line?.quantity || 0) + quantity;
-    if (wanted > product.quantity_available) fail(400, `Only ${product.quantity_available} available`, 'OUT_OF_STOCK');
-    if (line) line.quantity = wanted;
-    else state.cart.push({ id: nextId(state), product_id: product.id, quantity });
-  });
-  return ok(null, { message: 'Item added to cart' });
-});
-on('put', '/cart/update', ({ body }) => {
-  const quantity = parseInt(body.quantity, 10) || 0;
-  change((state) => {
-    const product = findProduct(state, body.productId);
-    if (quantity > product.quantity_available) fail(400, `Only ${product.quantity_available} available`, 'OUT_OF_STOCK');
-    state.cart = state.cart
-      .map((l) => (l.product_id === product.id ? { ...l, quantity } : l))
-      .filter((l) => l.quantity > 0);
-  });
-  return ok(null, { message: 'Cart updated' });
-});
-on('delete', '/cart/remove/:productId', ({ params }) => {
-  change((state) => {
-    state.cart = state.cart.filter((l) => l.product_id !== Number(params.productId));
-  });
-  return ok(null, { message: 'Item removed from cart' });
-});
-on('delete', '/cart/clear', () => {
-  change((state) => {
-    state.cart = [];
-  });
-  return ok(null, { message: 'Cart cleared' });
 });
 
 // Checkout: no Paystack in the demo. "Paying" goes straight to the callback page.
@@ -464,8 +403,6 @@ on('get', '/orders/verify/:reference', ({ params }) => {
       notes: current.delivery.notes || null,
     });
     current.order_id = placed.id;
-    const bought = new Set(current.lines.map((l) => l.product_id));
-    s.cart = s.cart.filter((l) => !bought.has(l.product_id));
     return { order: placed, isNew: true };
   });
   if (isNew) announceNotice({
@@ -476,6 +413,7 @@ on('get', '/orders/verify/:reference', ({ params }) => {
   });
   return ok({
     reference: params.reference,
+    shopSlug: state.shop.shop_slug,
     orders: [{ id: order.id, orderNumber: order.order_number, totalAmount: order.total_amount, trackingToken: order.tracking_token }],
   });
 });

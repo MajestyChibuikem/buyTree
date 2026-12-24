@@ -1,20 +1,25 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { orderService } from '../services/api';
-import { useCart } from '../context/CartContext';
+import { rememberOrder, shopPath, shopToken, writeShopData } from '../utils/shopScope';
 
 export default function PaymentCallback() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { clearCart, refreshCart } = useCart();
+  const verifiedReference = useRef(null);
   const [status, setStatus] = useState('verifying'); // verifying, success, failed, refund
   const [refundMessage, setRefundMessage] = useState('');
   const [orderData, setOrderData] = useState(null);
   const [trackingToken, setTrackingToken] = useState(null);
+  const [shopSlug, setShopSlug] = useState(null); // the shop being paid
 
   useEffect(() => {
+    const reference = searchParams.get('reference');
+    // Verify each payment once, even if the effect runs again.
+    if (reference && verifiedReference.current === reference) return;
+    verifiedReference.current = reference;
+
     const verifyPayment = async () => {
-      const reference = searchParams.get('reference');
 
       if (!reference) {
         setStatus('failed');
@@ -27,32 +32,30 @@ export default function PaymentCallback() {
         if (response.success) {
           setStatus('success');
           setOrderData(response.data);
+          const slug = response.data?.shopSlug;
+          setShopSlug(slug);
 
           const firstOrder = response.data?.orders?.[0];
           const token = firstOrder?.trackingToken;
           if (token) {
             setTrackingToken(token);
+            // A signed-in buyer's order is in their account, on any device
+            if (!shopToken(slug)) rememberOrder(slug, token);
           }
 
-          // Clear the cart after successful payment
-          await clearCart();
-
-          // Also refresh cart to sync with server
-          await refreshCart();
+          // Empty the guest cart of this shop only. The server does it for signed-in buyers.
+          writeShopData(slug, 'cart', []);
 
           // Redirect to orders or tracking page after 3 seconds
           setTimeout(() => {
-            if (token) {
-              navigate(`/orders/track/${token}`);
-            } else {
-              navigate('/orders');
-            }
+            navigate(shopPath(slug, token ? `/orders/${token}` : '/orders'));
           }, 3000);
         } else {
           setStatus('failed');
         }
       } catch (error) {
         console.error('Payment verification error:', error);
+        setShopSlug(error.response?.data?.data?.shopSlug || null);
         // Paid, but the order couldn't be fulfilled (e.g. sold out mid-payment).
         // The payment is recorded for a refund; tell the buyer that, not "failed".
         if (error.response?.data?.code === 'NEEDS_REFUND') {
@@ -65,7 +68,9 @@ export default function PaymentCallback() {
     };
 
     verifyPayment();
-  }, [searchParams, navigate, clearCart, refreshCart]);
+  }, [searchParams, navigate]);
+
+  const ordersPath = shopSlug ? shopPath(shopSlug, '/orders') : '/orders';
 
   if (status === 'verifying') {
     return (
@@ -124,7 +129,7 @@ export default function PaymentCallback() {
             </p>
 
             <button
-              onClick={() => navigate(trackingToken ? `/orders/track/${trackingToken}` : '/orders')}
+              onClick={() => navigate(trackingToken ? `${ordersPath}/${trackingToken}` : ordersPath)}
               className="mt-4 w-full px-6 py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition-colors"
             >
               {trackingToken ? 'Track Order' : 'View Orders'}
@@ -168,13 +173,13 @@ export default function PaymentCallback() {
 
           <div className="mt-6 space-y-3">
             <button
-              onClick={() => navigate('/cart')}
+              onClick={() => navigate(shopSlug ? shopPath(shopSlug, '/cart') : '/')}
               className="w-full px-6 py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition-colors"
             >
               Return to Cart
             </button>
             <button
-              onClick={() => navigate('/orders')}
+              onClick={() => navigate(ordersPath)}
               className="w-full px-6 py-3 bg-white border border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 transition-colors"
             >
               View Orders
