@@ -7,15 +7,8 @@ export default function Landing() {
   const { user } = useAuth();
 
   useEffect(() => {
-    // If user is already logged in, redirect to appropriate page
-    if (user) {
-      if (user.role === 'seller') {
-        navigate('/seller/dashboard');
-      } else {
-        // Buyers don't have a "home" anymore - they should access stores directly
-        // For now, show them the landing page with a different message
-      }
-    }
+    // This page is for new sellers; buyers' accounts belong to the stores they shop at.
+    if (user?.seller) navigate('/seller/dashboard');
   }, [user, navigate]);
 
   return (
@@ -25,37 +18,20 @@ export default function Landing() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16 items-center">
             <h1 className="text-2xl font-bold text-green-600">BuyTree</h1>
-            <div className="flex gap-3">
-              {user ? (
-                <>
-                  {user.role === 'seller' && (
-                    <button
-                      onClick={() => navigate('/seller/dashboard')}
-                      className="px-4 py-2 text-green-600 hover:text-green-700 font-medium"
-                    >
-                      My Dashboard
-                    </button>
-                  )}
-                  <button
-                    onClick={() => navigate('/orders')}
-                    className="px-4 py-2 text-gray-700 hover:text-gray-900 font-medium"
-                  >
-                    My Orders
-                  </button>
-                </>
-              ) : (
+            <div className="flex gap-1 sm:gap-3">
+              {!user && (
                 <>
                   <button
                     onClick={() => navigate('/login')}
-                    className="px-4 py-2 text-gray-700 hover:text-gray-900 font-medium"
+                    className="px-2 sm:px-4 py-2 whitespace-nowrap text-sm sm:text-base text-gray-700 hover:text-gray-900 font-medium"
                   >
-                    Log In
+                    Seller Login
                   </button>
                   <button
                     onClick={() => navigate('/signup')}
-                    className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium transition-colors"
+                    className="px-3 sm:px-6 py-2 whitespace-nowrap text-sm sm:text-base bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium transition-colors"
                   >
-                    Sign Up
+                    Start Selling
                   </button>
                 </>
               )}
@@ -78,7 +54,7 @@ export default function Landing() {
           {!user && (
             <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
               <button
-                onClick={() => navigate('/become-seller')}
+                onClick={() => navigate('/signup')}
                 className="px-8 py-4 bg-green-600 text-white text-lg font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-lg hover:shadow-xl"
               >
                 Create Your Store - Free
@@ -92,7 +68,7 @@ export default function Landing() {
             </div>
           )}
 
-          {user && user.role === 'buyer' && (
+          {user && !user.seller && (
             <div className="bg-green-50 border-2 border-green-200 rounded-lg p-6 max-w-2xl mx-auto">
               <p className="text-gray-700 mb-4">
                 Ready to start selling on campus?
@@ -207,7 +183,7 @@ export default function Landing() {
               Join campus sellers already making money with BuyTree
             </p>
             <button
-              onClick={() => navigate('/become-seller')}
+              onClick={() => navigate(user ? '/become-seller' : '/signup')}
               className="px-10 py-4 bg-white text-green-600 text-lg font-bold rounded-lg hover:bg-gray-100 transition-colors shadow-lg"
             >
               Create Your Free Store Now

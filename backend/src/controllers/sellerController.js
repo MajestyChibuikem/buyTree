@@ -4,17 +4,30 @@ const axios = require('axios');
 // Paystack API configuration
 const PAYSTACK_SECRET_KEY = process.env.PAYSTACK_SECRET_KEY;
 const paystackAxios = axios.create({
-  baseURL: 'https://api.paystack.co',
+  baseURL: process.env.PAYSTACK_BASE_URL || 'https://api.paystack.co',
   headers: {
     Authorization: `Bearer ${PAYSTACK_SECRET_KEY}`,
     'Content-Type': 'application/json',
   },
 });
 
+// URL-friendly version of a shop name
+const slugify = (name) => name
+  .toLowerCase()
+  .replace(/[^a-z0-9]+/g, '-')
+  .replace(/^-+|-+$/g, '');
+
+const sendNameTaken = (res) => res.status(409).json({
+  success: false,
+  code: 'SHOP_NAME_TAKEN',
+  message: 'Another store already uses this name. Please choose a different one.',
+});
+
 // Register as a seller
 const registerSeller = async (req, res) => {
   try {
-    const { shopName, categories, bankCode, accountNumber } = req.body;
+    const { categories, bankCode, accountNumber } = req.body;
+    const shopName = String(req.body.shopName || '').trim();
     const userId = req.user.id;
 
     // Validation
@@ -44,6 +57,21 @@ const registerSeller = async (req, res) => {
         message: 'You are already registered as a seller',
       });
     }
+
+    // Settle the name before Paystack is involved, so a refused name leaves nothing behind there
+    const baseSlug = slugify(shopName);
+    if (!baseSlug) {
+      return res.status(400).json({
+        success: false,
+        message: 'Your store name needs at least one letter (A-Z) or number for its web address.',
+      });
+    }
+
+    const nameCheck = await db.query(
+      'SELECT id FROM sellers WHERE LOWER(shop_name) = LOWER($1)',
+      [shopName]
+    );
+    if (nameCheck.rows.length > 0) return sendNameTaken(res);
 
     // Step 1: Verify bank account with Paystack
     let accountName;
@@ -105,13 +133,7 @@ const registerSeller = async (req, res) => {
       }
     }
 
-    // Step 3: Create shop slug (URL-friendly version of shop name)
-    const baseSlug = shopName
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
-
-    // Check if slug is unique, append number if needed
+    // Step 3: Make the shop's address unique, with a number at the end if needed
     let shopSlug = baseSlug;
     let counter = 1;
     while (true) {
@@ -150,6 +172,9 @@ const registerSeller = async (req, res) => {
       },
     });
   } catch (error) {
+    // Two sellers sent the same name at the same moment
+    if (error.code === '23505' && error.constraint === 'sellers_shop_name_key') return sendNameTaken(res);
+
     console.error('Register seller error:', error);
     res.status(500).json({
       success: false,

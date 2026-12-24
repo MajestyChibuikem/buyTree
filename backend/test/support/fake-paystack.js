@@ -1,10 +1,11 @@
-// A stand-in for the two Paystack endpoints the backend calls. Tests decide what
-// each transaction looks like when verified (paid, abandoned, wrong amount...).
+// A stand-in for the Paystack endpoints the backend calls. Tests decide what each
+// transaction looks like when verified (paid, abandoned, wrong amount...). Bank
+// accounts always resolve, except 0000000000.
 const http = require('http');
 
 async function startFakePaystack() {
   const transactions = new Map(); // reference -> { reference, amount, currency, email, status, id }
-  const calls = { initialize: 0, verify: 0 };
+  const calls = { initialize: 0, verify: 0, subaccount: 0 };
   let nextId = 1000;
   let failInitialize = false;
 
@@ -45,6 +46,21 @@ async function startFakePaystack() {
         const tx = transactions.get(decodeURIComponent(verify[1]));
         if (!tx) return send(400, { status: false, message: 'Transaction reference not found' });
         return send(200, { status: true, data: { ...tx, paid_at: new Date().toISOString() } });
+      }
+
+      const url = new URL(req.url, 'http://paystack.test');
+      if (req.method === 'GET' && url.pathname === '/bank') {
+        return send(200, { status: true, data: [{ name: 'Test Bank', code: '999' }] });
+      }
+      if (req.method === 'GET' && url.pathname === '/bank/resolve') {
+        if (url.searchParams.get('account_number') === '0000000000') {
+          return send(422, { status: false, message: 'Could not resolve account name' });
+        }
+        return send(200, { status: true, data: { account_name: 'ADA OBI' } });
+      }
+      if (req.method === 'POST' && url.pathname === '/subaccount') {
+        calls.subaccount++;
+        return send(201, { status: true, data: { subaccount_code: `ACCT_fake_${nextId++}` } });
       }
 
       send(404, { status: false, message: 'not found' });

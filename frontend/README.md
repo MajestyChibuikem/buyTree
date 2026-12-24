@@ -30,7 +30,8 @@ Think Shopify, not Amazon — there is no central marketplace feed.
 | `/payment/callback` | Buyers (guests allowed) | Where Paystack returns the buyer |
 | `/orders` | Buyers (guests allowed) | Order lookup outside any shop |
 | `/orders/track/:trackingToken` | Buyers (guests allowed) | Tracking links in emails; opens the order inside its shop |
-| `/login`, `/signup` | Sellers | Seller portal sign-in |
+| `/login`, `/signup` | Sellers | Seller portal sign-in. Buyers only create accounts inside a store |
+| `/become-seller` | Sellers without a store | Store setup. All `/seller/*` pages lead here until the store exists |
 | `/seller/*` | Sellers | Dashboard, products, orders, analytics |
 | `/admin/*` | Admins | Seller approval, orders, platform analytics |
 
