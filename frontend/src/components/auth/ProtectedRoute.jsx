@@ -1,7 +1,8 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { portalHome } from '../../utils/portalHome';
 
-export default function ProtectedRoute({ children, requiredRole }) {
+export default function ProtectedRoute({ children, requiredRole, requiresStore = false }) {
   const { isAuthenticated, loading, user } = useAuth();
   const location = useLocation();
 
@@ -20,6 +21,11 @@ export default function ProtectedRoute({ children, requiredRole }) {
 
   if (requiredRole && user?.role !== requiredRole) {
     return <Navigate to="/" replace />;
+  }
+
+  // Seller pages have nothing to show until the store exists
+  if (requiresStore && !user?.seller) {
+    return <Navigate to={portalHome(user)} replace />;
   }
 
   return children;

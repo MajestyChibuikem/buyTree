@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { sellerService } from '../services/api';
+import { portalHome, STORE_SETUP_PATH } from '../utils/portalHome';
 
 // Available categories based on strategy
 const CATEGORIES = [
@@ -17,7 +18,7 @@ const CATEGORIES = [
 
 export default function BecomeSeller() {
   const navigate = useNavigate();
-  const { user, refreshUser } = useAuth();
+  const { user, refreshUser, logout } = useAuth();
 
   const [formData, setFormData] = useState({
     shopName: '',
@@ -108,42 +109,36 @@ export default function BecomeSeller() {
         navigate('/seller/dashboard');
       }, 2000);
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to register as seller');
+      // The store may exist already, made in another tab. This then opens its dashboard.
+      await refreshUser();
+      setError(err.response?.data?.message || 'Could not create your store. Please try again.');
       setLoading(false);
     }
   };
 
-  if (user?.role === 'seller') {
-    navigate('/seller/dashboard');
-    return null;
-  }
+  // Stay for the success message when the store was created just now
+  const home = portalHome(user);
+  if (home !== STORE_SETUP_PATH && !accountName) return <Navigate to={home} replace />;
 
   return (
     <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-3xl mx-auto">
         <div className="bg-white shadow rounded-lg p-8">
           <div className="mb-8">
-            <h2 className="text-3xl font-extrabold text-gray-900">Become a Seller</h2>
+            <div className="flex items-start justify-between gap-4">
+              <h2 className="text-3xl font-extrabold text-gray-900">Set up your store</h2>
+              <button
+                type="button"
+                onClick={logout}
+                className="shrink-0 py-2 text-sm font-medium text-gray-600 hover:text-gray-900"
+              >
+                Log out
+              </button>
+            </div>
             <p className="mt-2 text-sm text-gray-600">
-              Start selling on BuyTree and reach students across Nigeria
+              One last step. Your dashboard opens as soon as your store is created.
             </p>
           </div>
-
-          {accountName && (
-            <div className="mb-6 rounded-md bg-green-50 p-4">
-              <div className="text-sm text-green-800">
-                <p className="font-semibold">Success! Account verified for:</p>
-                <p className="mt-1">{accountName}</p>
-                <p className="mt-2">Redirecting to your seller dashboard...</p>
-              </div>
-            </div>
-          )}
-
-          {error && (
-            <div className="mb-6 rounded-md bg-red-50 p-4">
-              <div className="text-sm text-red-800">{error}</div>
-            </div>
-          )}
 
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Shop Name */}
@@ -251,6 +246,23 @@ export default function BecomeSeller() {
               </ul>
             </div>
 
+            {/* Next to the button, where the seller is looking when they press it */}
+            {accountName && (
+              <div role="status" className="rounded-md bg-green-50 p-4">
+                <div className="text-sm text-green-800">
+                  <p className="font-semibold">Success! Account verified for:</p>
+                  <p className="mt-1">{accountName}</p>
+                  <p className="mt-2">Redirecting to your seller dashboard...</p>
+                </div>
+              </div>
+            )}
+
+            {error && (
+              <div role="alert" className="rounded-md bg-red-50 p-4">
+                <div className="text-sm text-red-800">{error}</div>
+              </div>
+            )}
+
             {/* Submit Button */}
             <div>
               <button
@@ -258,7 +270,7 @@ export default function BecomeSeller() {
                 disabled={loading || loadingBanks || accountName}
                 className="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:bg-gray-400 disabled:cursor-not-allowed"
               >
-                {loading ? 'Verifying account...' : 'Create Seller Account'}
+                {loading ? 'Verifying account...' : 'Create Store'}
               </button>
             </div>
           </form>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { shopPath } from '../utils/shopScope';
+import { portalHome } from '../utils/portalHome';
 import CinematicAuthLayout from '../layouts/CinematicAuthLayout';
 
 export default function Login() {
@@ -37,15 +38,7 @@ export default function Login() {
       setTimeout(() => {
         const user = JSON.parse(localStorage.getItem('user') || '{}');
 
-        if (redirectParam) {
-          navigate(redirectParam);
-        } else if (user.role === 'admin') {
-          navigate('/admin/dashboard');
-        } else if (user.role === 'seller') {
-          navigate('/seller/dashboard');
-        } else {
-          navigate('/become-seller');
-        }
+        navigate(redirectParam || portalHome(user));
       }, 100);
     } else {
       setError(result.message);

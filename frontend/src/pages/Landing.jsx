@@ -8,7 +8,7 @@ export default function Landing() {
 
   useEffect(() => {
     // This page is for new sellers; buyers' accounts belong to the stores they shop at.
-    if (user?.role === 'seller') navigate('/seller/dashboard');
+    if (user?.seller) navigate('/seller/dashboard');
   }, [user, navigate]);
 
   return (
@@ -54,7 +54,7 @@ export default function Landing() {
           {!user && (
             <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
               <button
-                onClick={() => navigate('/become-seller')}
+                onClick={() => navigate('/signup')}
                 className="px-8 py-4 bg-green-600 text-white text-lg font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-lg hover:shadow-xl"
               >
                 Create Your Store - Free
@@ -68,7 +68,7 @@ export default function Landing() {
             </div>
           )}
 
-          {user && user.role === 'buyer' && (
+          {user && !user.seller && (
             <div className="bg-green-50 border-2 border-green-200 rounded-lg p-6 max-w-2xl mx-auto">
               <p className="text-gray-700 mb-4">
                 Ready to start selling on campus?
@@ -183,7 +183,7 @@ export default function Landing() {
               Join campus sellers already making money with BuyTree
             </p>
             <button
-              onClick={() => navigate('/become-seller')}
+              onClick={() => navigate(user ? '/become-seller' : '/signup')}
               className="px-10 py-4 bg-white text-green-600 text-lg font-bold rounded-lg hover:bg-gray-100 transition-colors shadow-lg"
             >
               Create Your Free Store Now

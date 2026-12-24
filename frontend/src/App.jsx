@@ -5,6 +5,7 @@ import { ShopContextProvider } from './context/ShopContext';
 import { CartProvider } from './context/CartContext';
 import { ShopAccountProvider } from './context/ShopAccountContext';
 import ProtectedRoute from './components/auth/ProtectedRoute';
+import { portalHome } from './utils/portalHome';
 import Landing from './pages/Landing';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
@@ -42,17 +43,7 @@ const demoActive = isDemoActive();
 function SmartFallback() {
   const { user } = useAuth();
 
-  // If user is logged in, redirect based on role
-  if (user) {
-    if (user.role === 'admin') {
-      return <Navigate to="/admin/dashboard" replace />;
-    } else if (user.role === 'seller') {
-      return <Navigate to="/seller/dashboard" replace />;
-    } else {
-      // An account made at a store, logged in here to open a store of their own
-      return <Navigate to="/become-seller" replace />;
-    }
-  }
+  if (user) return <Navigate to={portalHome(user)} replace />;
 
   // If not logged in, redirect to Coming Soon page
   return <Navigate to="/" replace />;
@@ -110,7 +101,7 @@ function App() {
           <Route
             path="/seller/dashboard"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiresStore>
                 <SellerDashboard />
               </ProtectedRoute>
             }
@@ -118,7 +109,7 @@ function App() {
           <Route
             path="/seller/orders"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiresStore>
                 <SellerOrders />
               </ProtectedRoute>
             }
@@ -126,7 +117,7 @@ function App() {
           <Route
             path="/seller/order-management"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiresStore>
                 <SellerOrderManagement />
               </ProtectedRoute>
             }
@@ -134,7 +125,7 @@ function App() {
           <Route
             path="/seller/products"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiresStore>
                 <SellerProducts />
               </ProtectedRoute>
             }
@@ -142,7 +133,7 @@ function App() {
           <Route
             path="/seller/analytics"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiresStore>
                 <SellerAnalytics />
               </ProtectedRoute>
             }
