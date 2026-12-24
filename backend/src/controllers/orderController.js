@@ -31,14 +31,23 @@ const verifyPayment = async (req, res) => {
         return res.json({
           success: true,
           message: 'Payment verified and orders created',
-          data: { orders: result.orders, reference },
+          data: { orders: result.orders, reference, shopSlug: result.shopSlug },
         });
       case 'needs_refund':
-        return res.status(409).json({ success: false, code: 'NEEDS_REFUND', message: result.message });
+        return res.status(409).json({
+          success: false,
+          code: 'NEEDS_REFUND',
+          message: result.message,
+          data: { shopSlug: result.shopSlug },
+        });
       case 'unknown_reference':
         return res.status(404).json({ success: false, message: 'Payment not found' });
       default:
-        return res.status(400).json({ success: false, message: 'Payment verification failed' });
+        return res.status(400).json({
+          success: false,
+          message: 'Payment verification failed',
+          data: { shopSlug: result.shopSlug },
+        });
     }
   } catch (error) {
     console.error('Verify payment error:', error);

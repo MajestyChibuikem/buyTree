@@ -1,9 +1,13 @@
 const db = require('../config/database');
 
+// A buyer has one cart row, but each shop only ever sees its own part of it: pass
+// ?shop=<slug> to read or clear just that shop's items. Checkout takes one shop at a time.
+
 // Get user's cart with items
 const getCart = async (req, res) => {
   try {
     const userId = req.user.id;
+    const shopSlug = req.query.shop || null;
 
     // Get or create cart for user
     let cartResult = await db.query(
@@ -41,8 +45,9 @@ const getCart = async (req, res) => {
       JOIN products p ON ci.product_id = p.id
       JOIN sellers s ON p.seller_id = s.id
       WHERE ci.cart_id = $1 AND p.deleted_at IS NULL
+        AND ($2::text IS NULL OR s.shop_slug = $2)
       ORDER BY ci.created_at DESC`,
-      [cartId]
+      [cartId, shopSlug]
     );
 
     res.json({
@@ -111,35 +116,6 @@ const addToCart = async (req, res) => {
       cartId = newCart.rows[0].id;
     } else {
       cartId = cartResult.rows[0].id;
-    }
-
-    // SHOP ISOLATION: Check existing cart items for shop consistency
-    const existingItems = await db.query(
-      `SELECT ci.*, p.seller_id
-       FROM cart_items ci
-       JOIN products p ON ci.product_id = p.id
-       WHERE ci.cart_id = $1`,
-      [cartId]
-    );
-
-    if (existingItems.rows.length > 0) {
-      const existingShopId = existingItems.rows[0].seller_id;
-
-      // Check new product's shop
-      const newProductShop = await db.query(
-        'SELECT seller_id FROM products WHERE id = $1',
-        [productId]
-      );
-
-      const newShopId = newProductShop.rows[0].seller_id;
-
-      if (existingShopId !== newShopId) {
-        return res.status(400).json({
-          success: false,
-          message: 'Cart can only contain items from one shop. Please clear your cart first.',
-          code: 'MULTI_SHOP_CART_ERROR'
-        });
-      }
     }
 
     // Check if item already in cart
@@ -346,8 +322,14 @@ const clearCart = async (req, res) => {
 
     const cartId = cartResult.rows[0].id;
 
-    // Delete all cart items
-    await db.query('DELETE FROM cart_items WHERE cart_id = $1', [cartId]);
+    // Delete the items, only this shop's if one is given
+    await db.query(
+      `DELETE FROM cart_items ci
+       USING products p, sellers s
+       WHERE ci.product_id = p.id AND p.seller_id = s.id
+         AND ci.cart_id = $1 AND ($2::text IS NULL OR s.shop_slug = $2)`,
+      [cartId, req.query.shop || null]
+    );
 
     // Update cart timestamp
     await db.query(

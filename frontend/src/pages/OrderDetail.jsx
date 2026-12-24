@@ -3,6 +3,7 @@ import useEscapeKey from '../hooks/useEscapeKey';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { orderService } from '../services/api';
+import { shopPath } from '../utils/shopScope';
 import { motion as Motion } from 'framer-motion';
 import ReviewForm from '../components/reviews/ReviewForm';
 
@@ -149,13 +150,13 @@ export default function OrderDetail() {
           <div className="flex justify-between items-center h-12">
             <div className="flex items-center gap-6">
               <button
-                onClick={() => navigate('/orders')}
+                onClick={() => navigate(shopPath(order.shop_slug, '/orders'))}
                 className="hover:text-cinematic-dark transition-colors flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-zinc-500"
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                 </svg>
-                {user ? 'Back to Orders' : 'Back to Home'}
+                Back to Orders
               </button>
               <div className="hidden sm:block w-px h-6 bg-zinc-200"></div>
               <div className="hidden sm:block text-xl font-black tracking-tighter text-zinc-900 uppercase">
@@ -369,7 +370,7 @@ export default function OrderDetail() {
                   </div>
                 )}
                 <button
-                  onClick={() => navigate('/orders')}
+                  onClick={() => navigate(shopPath(order.shop_slug, '/orders'))}
                   className="w-full px-8 py-4 bg-white border border-zinc-200 text-zinc-900 font-black uppercase tracking-widest text-[10px] hover:bg-zinc-50 transition-colors"
                 >
                   Back to Orders

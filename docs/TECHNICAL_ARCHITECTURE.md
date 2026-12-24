@@ -45,95 +45,21 @@ Traditional marketplaces centralize brand identity. Sellers are "vendors" lost i
 
 ### Solution: Shop Isolation Architecture
 
-#### 1. ShopContext - Session-Based Shop Tracking
+#### 1. ShopContext: the address decides the shop
 
-```javascript
-// frontend/src/context/ShopContext.jsx
-export const ShopContextProvider = ({ children }) => {
-  const [currentShop, setCurrentShop] = useState(null);
-  const location = useLocation();
+Every buyer page that belongs to a shop lives under that shop's address: `/shop/:shopSlug`, `/shop/:shopSlug/product/:productSlug`, `/shop/:shopSlug/cart`, `/shop/:shopSlug/checkout` and `/shop/:shopSlug/orders`. `ShopContext` reads the shop from the address and never remembers one from an earlier page, so a buyer can't end up in the wrong shop.
 
-  useEffect(() => {
-    // URL-based shop detection: /shop/:shopSlug
-    const match = location.pathname.match(/^\/shop\/([^\/]+)/);
+Links and browser storage go through `frontend/src/utils/shopScope.js`. If a shop later gets its own domain, that is the place to change its addresses.
 
-    if (match) {
-      const shopSlug = match[1];
-      await fetchAndSetShop(shopSlug);
-    }
+#### 2. One Cart per Shop
 
-    // Clear shop context when leaving (except cart/checkout/orders)
-    else if (!preserveShopContext(location.pathname)) {
-      clearCurrentShop();
-    }
-  }, [location.pathname]);
+Each shop has its own cart. Adding a product at one shop never touches the cart at another.
 
-  // Persist to sessionStorage for tab consistency
-  const fetchAndSetShop = async (shopSlug) => {
-    const shop = await sellerService.getSellerBySlug(shopSlug);
-    setCurrentShop(shop);
-    sessionStorage.setItem('buytree_current_shop', JSON.stringify(shop));
-  };
-};
-```
+- **Guests:** the cart, delivery details and recent orders are kept in the browser under `buytree:<shopSlug>:cart`, `:delivery` and `:orders`.
+- **Signed-in buyers:** the server keeps one `carts` row per user, and `GET /api/cart?shop=<slug>` and `DELETE /api/cart/clear?shop=<slug>` only see that shop's items.
+- **Payment:** `initializeCheckout` refuses an order with more than one shop (`MULTIPLE_SELLERS`), and refuses a product that doesn't belong to the shop being paid. Paying one shop leaves the carts at other shops alone.
 
-**Key Design**: Shop context automatically restores on cart/checkout pages, maintaining context across the purchasing flow without explicit navigation.
-
-#### 2. Cart Isolation (Frontend + Backend)
-
-**Frontend Validation**:
-```javascript
-// frontend/src/context/CartContext.jsx
-const addToCart = async (productId, quantity, productData) => {
-  if (cartItems.length > 0) {
-    const currentShopId = cartItems[0].seller_id;
-    const newShopId = productData?.seller_id;
-
-    // Multi-shop cart detected
-    if (currentShopId !== newShopId) {
-      const confirmed = window.confirm(
-        `Your cart contains items from ${cartItems[0].shop_name}. ` +
-        `Adding this item will clear your current cart. Continue?`
-      );
-
-      if (!confirmed) return { success: false };
-
-      await clearCart(); // Clear before adding from different shop
-    }
-  }
-};
-```
-
-**Backend Enforcement**:
-```javascript
-// backend/src/controllers/cartController.js
-// SHOP ISOLATION: Backend validation prevents multi-shop carts
-const existingItems = await db.query(
-  `SELECT ci.*, p.seller_id
-   FROM cart_items ci
-   JOIN products p ON ci.product_id = p.id
-   WHERE ci.cart_id = $1`,
-  [cartId]
-);
-
-if (existingItems.rows.length > 0) {
-  const existingShopId = existingItems.rows[0].seller_id;
-  const newShopId = (await db.query(
-    'SELECT seller_id FROM products WHERE id = $1',
-    [productId]
-  )).rows[0].seller_id;
-
-  if (existingShopId !== newShopId) {
-    return res.status(400).json({
-      success: false,
-      message: 'Cart can only contain items from one shop',
-      code: 'MULTI_SHOP_CART_ERROR'
-    });
-  }
-}
-```
-
-**Pattern**: Two-layer protection ensures cart consistency - frontend for UX, backend for security.
+Covered by `backend/test/shop-walls.test.js`.
 
 #### 3. Shop-Filtered Orders
 
@@ -304,38 +230,7 @@ const updateQuantity = async (productId, quantity) => {
 
 **Benefit**: Reduces API calls by 90% during rapid interactions.
 
-### 3. Periodic Cart Sync
-
-```javascript
-useEffect(() => {
-  // Sync pending updates every 5 minutes
-  const periodicSync = setInterval(() => {
-    if (!isGuest) syncPendingUpdates();
-  }, 5 * 60 * 1000);
-
-  // Sync before tab close using sendBeacon
-  const handleBeforeUnload = () => {
-    if (Object.keys(pendingUpdates.current).length > 0) {
-      const blob = new Blob(
-        [JSON.stringify({ updates: pendingUpdates.current })],
-        { type: 'application/json' }
-      );
-      navigator.sendBeacon('/api/cart/batch-update', blob);
-    }
-  };
-
-  window.addEventListener('beforeunload', handleBeforeUnload);
-
-  return () => {
-    clearInterval(periodicSync);
-    window.removeEventListener('beforeunload', handleBeforeUnload);
-  };
-}, []);
-```
-
-**Reliability**: `sendBeacon()` fires even during page navigation/close (unlike `fetch`).
-
-### 4. Database Indexing Strategy
+### 3. Database Indexing Strategy
 
 ```sql
 -- Products (Migration 002)
@@ -438,41 +333,7 @@ const removeFromCart = async (productId) => {
 
 ### 3. Guest-to-User Cart Transfer
 
-```javascript
-const transferGuestCartToUser = async () => {
-  const guestCart = loadGuestCart();
-  if (guestCart.length === 0) return;
-
-  // Detect multi-shop guest cart
-  const shopIds = [...new Set(guestCart.map(i => i.seller_id).filter(Boolean))];
-
-  let itemsToTransfer = guestCart;
-
-  if (shopIds.length > 1) {
-    const currentShopId = currentShop?.id;
-
-    if (currentShopId && shopIds.includes(currentShopId)) {
-      // Transfer ONLY current shop items
-      itemsToTransfer = guestCart.filter(i => i.seller_id === currentShopId);
-      console.log(`Transferred ${itemsToTransfer.length} items from current shop`);
-    } else {
-      // No shop context - transfer first shop only
-      itemsToTransfer = guestCart.filter(i => i.seller_id === shopIds[0]);
-      console.log(`Transferred ${itemsToTransfer.length} items from first shop`);
-    }
-  }
-
-  // Transfer to user cart
-  for (const item of itemsToTransfer) {
-    await cartService.addToCart(item.product_id, item.quantity);
-  }
-
-  localStorage.removeItem('buytree_guest_cart');
-  await fetchCart();
-};
-```
-
-**Edge Case Handling**: Multi-shop guest carts prioritize current shop, maintaining isolation.
+When a buyer signs in, the items they had put in the current shop's cart as a guest are added to their signed-in cart for that shop. Guest carts at other shops stay where they are until the buyer opens those shops signed in.
 
 ### 4. Transaction-Based Order Creation
 

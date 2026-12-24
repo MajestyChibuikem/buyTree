@@ -2,10 +2,12 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useShopContext } from '../context/ShopContext';
 import { orderService } from '../services/api';
+import { brandStyle } from '../utils/brand';
+import { readShopData, shopPath } from '../utils/shopScope';
 
 export default function Orders() {
   const navigate = useNavigate();
-  const { currentShop } = useShopContext();
+  const { shopSlug, currentShop } = useShopContext();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [trackingIdInput, setTrackingIdInput] = useState('');
@@ -13,12 +15,13 @@ export default function Orders() {
 
   useEffect(() => {
     fetchGuestOrders();
-  }, [currentShop]);
+  }, [shopSlug]);
 
   const fetchGuestOrders = async () => {
     try {
       setLoading(true);
-      const savedTokens = JSON.parse(localStorage.getItem('buytree_guest_orders') || '[]');
+      // Only the orders placed at this shop; outside a shop there is just the lookup.
+      const savedTokens = shopSlug ? readShopData(shopSlug, 'orders', []) : [];
       if (savedTokens.length === 0) {
         setOrders([]);
         return;
@@ -36,14 +39,7 @@ export default function Orders() {
       });
 
       const results = await Promise.all(promises);
-      const validOrders = results.filter(Boolean);
-      
-      // Filter by current shop if viewing inside a specific shop catalog
-      if (currentShop) {
-        setOrders(validOrders.filter(o => o.shop_slug === currentShop.shop_slug));
-      } else {
-        setOrders(validOrders);
-      }
+      setOrders(results.filter(Boolean));
     } catch (err) {
       console.error('Failed to load guest orders:', err);
     } finally {
@@ -93,7 +89,7 @@ export default function Orders() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-50 font-cinematic text-zinc-900 pb-24">
+    <div className="min-h-screen bg-zinc-50 font-cinematic text-zinc-900 pb-24" style={brandStyle(currentShop)}>
       {/* Navbar */}
       <nav className="bg-white border-b border-zinc-200 sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-6 lg:px-12 py-4">
@@ -101,8 +97,8 @@ export default function Orders() {
             <div className="flex items-center gap-6">
               <button
                 onClick={() => {
-                  if (currentShop) {
-                    navigate(`/shop/${currentShop.shop_slug}`);
+                  if (shopSlug) {
+                    navigate(shopPath(shopSlug));
                   } else {
                     navigate(-1);
                   }
@@ -165,7 +161,7 @@ export default function Orders() {
         </div>
 
         {/* Recent Purchases List */}
-        <div>
+        {shopSlug && <div>
           <h3 className="text-lg font-black tracking-tight text-zinc-900 uppercase mb-6">Recent Purchases on this Browser</h3>
           
           {loading ? (
@@ -204,7 +200,7 @@ export default function Orders() {
               ))}
             </div>
           )}
-        </div>
+        </div>}
       </div>
     </div>
   );

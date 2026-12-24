@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { sellerService } from '../services/api';
+import { shopSlugFromPath } from '../utils/shopScope';
 
 const ShopContext = createContext();
 
@@ -12,86 +13,28 @@ export const useShopContext = () => {
   return context;
 };
 
+// The shop in scope is whichever one the address says, and nothing else. It is never
+// remembered from an earlier page, so a buyer can't end up in the wrong shop.
 export const ShopContextProvider = ({ children }) => {
-  const [currentShop, setCurrentShop] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const location = useLocation();
+  const { pathname } = useLocation();
+  const shopSlug = shopSlugFromPath(pathname);
+  const [shop, setShop] = useState(null);
 
   useEffect(() => {
-    const initializeShopContext = async () => {
-      // Restore from localStorage on mount
-      const saved = localStorage.getItem('buytree_current_shop');
-      if (saved) {
-        try {
-          const parsedShop = JSON.parse(saved);
-          setCurrentShop(parsedShop);
-        } catch (error) {
-          console.error('Error parsing saved shop:', error);
-          localStorage.removeItem('buytree_current_shop');
-        }
-      }
-
-      // Detect shop from URL: /shop/:shopSlug
-      const match = location.pathname.match(/^\/shop\/([^\/]+)/);
-      if (match) {
-        const shopSlug = match[1];
-        // Only fetch if not already the current shop
-        if (!currentShop || currentShop.shop_slug !== shopSlug) {
-          await fetchAndSetShop(shopSlug);
-        }
-      } else if (!location.pathname.startsWith('/shop') && !location.pathname.startsWith('/cart') && !location.pathname.startsWith('/checkout') && !location.pathname.startsWith('/orders')) {
-        // Left shop context - clear (except for cart, checkout, orders which maintain shop context)
-        clearCurrentShop();
-      }
+    if (!shopSlug) return undefined;
+    let stale = false;
+    sellerService
+      .getSellerBySlug(shopSlug)
+      .then((response) => {
+        if (!stale) setShop(response.data.seller);
+      })
+      .catch((error) => console.error('Error fetching shop:', error));
+    return () => {
+      stale = true;
     };
+  }, [shopSlug]);
 
-    initializeShopContext();
-  }, [location.pathname]);
+  const currentShop = shopSlug && shop?.shop_slug === shopSlug ? shop : null;
 
-  const fetchAndSetShop = async (shopSlug) => {
-    try {
-      setLoading(true);
-      const response = await sellerService.getSellerBySlug(shopSlug);
-      const shop = response.data.seller;
-      setCurrentShop(shop);
-      localStorage.setItem('buytree_current_shop', JSON.stringify(shop));
-    } catch (error) {
-      console.error('Error fetching shop:', error);
-      clearCurrentShop();
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const clearCurrentShop = () => {
-    setCurrentShop(null);
-    localStorage.removeItem('buytree_current_shop');
-  };
-
-  const updateCurrentShop = (shop) => {
-    setCurrentShop(shop);
-    if (shop) {
-      localStorage.setItem('buytree_current_shop', JSON.stringify(shop));
-    } else {
-      localStorage.removeItem('buytree_current_shop');
-    }
-  };
-
-  const isInShop = () => {
-    return currentShop !== null;
-  };
-
-  const value = {
-    currentShop,
-    setCurrentShop: updateCurrentShop,
-    clearCurrentShop,
-    isInShop,
-    loading,
-  };
-
-  return (
-    <ShopContext.Provider value={value}>
-      {children}
-    </ShopContext.Provider>
-  );
+  return <ShopContext.Provider value={{ shopSlug, currentShop }}>{children}</ShopContext.Provider>;
 };

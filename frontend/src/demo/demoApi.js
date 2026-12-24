@@ -476,6 +476,7 @@ on('get', '/orders/verify/:reference', ({ params }) => {
   });
   return ok({
     reference: params.reference,
+    shopSlug: state.shop.shop_slug,
     orders: [{ id: order.id, orderNumber: order.order_number, totalAmount: order.total_amount, trackingToken: order.tracking_token }],
   });
 });

@@ -202,8 +202,8 @@ export const uploadService = {
 
 // Cart endpoints
 export const cartService = {
-  getCart: async () => {
-    const response = await cachedGet('/cart');
+  getCart: async (shopSlug) => {
+    const response = await cachedGet(`/cart?shop=${encodeURIComponent(shopSlug)}`);
     return response.data;
   },
 
@@ -222,8 +222,8 @@ export const cartService = {
     return response.data;
   },
 
-  clearCart: async () => {
-    const response = await mutate('delete', '/cart/clear');
+  clearCart: async (shopSlug) => {
+    const response = await mutate('delete', `/cart/clear?shop=${encodeURIComponent(shopSlug)}`);
     return response.data;
   },
 };

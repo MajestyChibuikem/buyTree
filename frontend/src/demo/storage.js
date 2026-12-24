@@ -8,7 +8,6 @@ import { productCache, shopCache } from '../utils/cache';
 const STATE_KEY = 'buytree_demo_state_v1';
 const ACTIVE_KEY = 'buytree_demo_active';
 const BACKUP_KEY = 'buytree_demo_session_backup';
-const GUEST_CART_KEY = 'buytree_guest_cart';
 
 export const DEMO_TOKEN = 'buytree-demo-session';
 
@@ -102,7 +101,6 @@ function signIn(state) {
   localStorage.setItem(ACTIVE_KEY, '1');
   localStorage.setItem('token', DEMO_TOKEN);
   localStorage.setItem('user', JSON.stringify(demoUser(state)));
-  localStorage.removeItem(GUEST_CART_KEY);
   clearRequestCache();
   productCache.clearAll();
   shopCache.clearAll();
@@ -125,7 +123,6 @@ export function exitDemo({ discard = false } = {}) {
   localStorage.removeItem(ACTIVE_KEY);
   localStorage.removeItem('token');
   localStorage.removeItem('user');
-  localStorage.removeItem(GUEST_CART_KEY);
   if (discard) localStorage.removeItem(STATE_KEY);
 
   const backup = localStorage.getItem(BACKUP_KEY);

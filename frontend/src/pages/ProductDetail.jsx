@@ -10,6 +10,7 @@ import ReviewForm from '../components/reviews/ReviewForm';
 import ShopSEO from '../components/SEO/ShopSEO';
 import { motion as Motion } from 'framer-motion';
 import { brandStyle } from '../utils/brand';
+import { shopPath } from '../utils/shopScope';
 
 export default function ProductDetail() {
   const { shopSlug, productSlug } = useParams();
@@ -111,8 +112,8 @@ export default function ProductDetail() {
       shop_name: shop.shop_name,
       shop_slug: shop.shop_slug,
     });
-    if (!result.success && !result.cancelled) {
-      alert(result.error || 'Failed to add to cart');
+    if (!result.success) {
+      alert(result.error);
     }
     return result.success;
   };
@@ -126,7 +127,7 @@ export default function ProductDetail() {
   // Buyers never need an account: checkout asks guests for their email instead.
   const handleBuyNow = async () => {
     if (await addSelectionToCart()) {
-      navigate('/checkout');
+      navigate(shopPath(shopSlug, '/checkout'));
     }
   };
 
@@ -238,7 +239,7 @@ export default function ProductDetail() {
                 )}
 
                 <button
-                  onClick={() => navigate('/cart')}
+                  onClick={() => navigate(shopPath(shopSlug, '/cart'))}
                   aria-label={`Cart, ${itemCount} item${itemCount === 1 ? '' : 's'}`}
                   className="relative flex items-center gap-2 hover:text-cinematic-dark transition-colors"
                 >

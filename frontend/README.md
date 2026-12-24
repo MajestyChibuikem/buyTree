@@ -23,8 +23,10 @@ Think Shopify, not Amazon — there is no central marketplace feed.
 | `/waitlist` | Prospective sellers | Early-access sign-up ("Launch Your Store") |
 | `/shop/:shopSlug` | Buyers | A seller's branded storefront |
 | `/shop/:shopSlug/product/:productSlug` | Buyers | Product page |
-| `/cart`, `/checkout`, `/payment/callback` | Buyers (guests allowed) | Cart and Paystack checkout |
-| `/orders` | Buyers (guests allowed) | Order lookup and history |
+| `/shop/:shopSlug/cart`, `/shop/:shopSlug/checkout` | Buyers (guests allowed) | That shop's cart and Paystack checkout |
+| `/shop/:shopSlug/orders` | Buyers (guests allowed) | Order lookup, and orders placed at that shop from this browser |
+| `/payment/callback` | Buyers (guests allowed) | Where Paystack returns the buyer |
+| `/orders` | Buyers (guests allowed) | Order lookup outside any shop |
 | `/orders/track/:trackingToken` | Buyers (guests allowed) | Order tracking and reviews |
 | `/login`, `/signup` | Sellers | Seller portal sign-in |
 | `/seller/*` | Sellers | Dashboard, products, orders, analytics |

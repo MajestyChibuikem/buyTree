@@ -72,15 +72,15 @@ function App() {
           {/* Shop pages - public */}
           <Route path="/shop/:shopSlug" element={<Shop />} />
           <Route path="/shop/:shopSlug/product/:productSlug" element={<ProductDetail />} />
-          {/* Cart - accessible to all users (guests and authenticated) */}
-          <Route path="/cart" element={<Cart />} />
-          {/* Checkout - public/guest access supported */}
-          <Route path="/checkout" element={<Checkout />} />
+          {/* Each shop has its own cart, checkout and orders. No account needed. */}
+          <Route path="/shop/:shopSlug/cart" element={<Cart />} />
+          <Route path="/shop/:shopSlug/checkout" element={<Checkout />} />
+          <Route path="/shop/:shopSlug/orders" element={<Orders />} />
           {/* Payment callback - public/guest access supported */}
           <Route path="/payment/callback" element={<PaymentCallback />} />
           {/* Public Order tracking page for guest orders */}
           <Route path="/orders/track/:trackingToken" element={<OrderDetail />} />
-          {/* Orders - public guest dashboard & lookup */}
+          {/* Order lookup outside any shop */}
           <Route path="/orders" element={<Orders />} />
 
           {/* Home page */}

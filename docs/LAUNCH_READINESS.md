@@ -155,6 +155,7 @@ Fixed afterwards (branch `fix/tracking-popups-headings`):
 Fixed afterwards (branch `feat/mobile-product-page`):
 
 - **Buyers can check out without an account.** This audit missed it: the server and the checkout page accepted guests, but "Buy now" and every cart button sent them to the login page, and a guest's cart didn't record which seller each item came from.
+- **Each shop is walled off.** Every shop has its own cart, checkout and orders pages under its own address. Adding at one shop used to clear the cart from another; now neither touches the other, and one payment only ever covers one shop.
 - **Product photos show on phones.** The main photo was 0px tall on phones and tablets.
 
 ## Proposed roadmap
