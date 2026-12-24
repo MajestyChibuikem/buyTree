@@ -49,7 +49,8 @@ function SmartFallback() {
     } else if (user.role === 'seller') {
       return <Navigate to="/seller/dashboard" replace />;
     } else {
-      return <Navigate to="/orders" replace />;
+      // An account made at a store, logged in here to open a store of their own
+      return <Navigate to="/become-seller" replace />;
     }
   }
 

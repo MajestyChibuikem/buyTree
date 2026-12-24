@@ -43,7 +43,7 @@ const signup = async (req, res) => {
     if (existingUser.rows.length > 0) {
       return res.status(400).json({
         success: false,
-        message: 'Email already registered'
+        message: 'This email already has a BuyTree account. Log in with it to set up your store.'
       });
     }
 
