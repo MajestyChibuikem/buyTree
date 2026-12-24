@@ -147,6 +147,20 @@ describe('one account at two shops', () => {
   });
 });
 
+test('the main site only signs up sellers, and a store account can log in there to start selling', async () => {
+  const email = newEmail();
+  const signup = await t.request('POST', '/api/auth/signup', { body: { email, password, firstName: 'Ada', role: 'buyer' } });
+  assert.equal(signup.status, 201);
+  assert.equal(signup.body.data.user.role, 'seller');
+
+  const buyerEmail = newEmail();
+  await account(ada, 'signup', { email: buyerEmail, password });
+  const again = await t.request('POST', '/api/auth/signup', { body: { email: buyerEmail, password } });
+  assert.equal(again.status, 400);
+  assert.match(again.body.message, /Log in with it to set up your store/);
+  assert.equal((await t.request('POST', '/api/auth/login', { body: { email: buyerEmail, password } })).status, 200);
+});
+
 test('a reset password works for the next login', async () => {
   const email = newEmail();
   const { body } = await account(ada, 'signup', { email, password });
