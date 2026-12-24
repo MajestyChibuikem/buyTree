@@ -38,7 +38,7 @@ before(async () => {
   guestOrder = await placePaidOrder({ delivery: guest });
 
   member = await createUser(t.db, { first_name: 'Tunde', last_name: 'Member' });
-  memberOrder = await placePaidOrder({ delivery: guestDelivery({ email: undefined }), token: t.tokenFor(member.id) });
+  memberOrder = await placePaidOrder({ delivery: guestDelivery({ email: undefined }), token: t.shopTokenFor(member.id, seller.id) });
 });
 
 after(async () => { await t.close(); });

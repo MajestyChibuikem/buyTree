@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { cartService } from '../services/api';
-import { useAuth } from './AuthContext';
+import { useShopAccount } from './ShopAccountContext';
 import { useShopContext } from './ShopContext';
 import { readShopData, writeShopData } from '../utils/shopScope';
 
@@ -19,11 +19,12 @@ export function useCart() {
 }
 
 // The cart of the shop in scope. Each shop has its own, and adding at one never touches
-// another's. Guests' carts live in this browser; signed-in buyers' carts on the server.
+// another's. Guests' carts live in this browser; the carts of buyers signed in at the shop
+// are on the server.
 export function CartProvider({ children }) {
   const { shopSlug } = useShopContext();
-  const { user, loading: authLoading } = useAuth();
-  const userId = user?.id ?? null;
+  const { customer } = useShopAccount();
+  const userId = customer?.id ?? null;
   const isGuest = userId === null;
 
   // Which cart the loaded items belong to. Items of any other cart are never shown.
@@ -32,7 +33,6 @@ export function CartProvider({ children }) {
   const updateTimers = useRef({});
   const guestCartMove = useRef(null);
 
-  const authReady = !isGuest || !authLoading; // until then, "guest" may just mean "not known yet"
   const isLoaded = scope !== null && loaded.scope === scope;
   const cartItems = isLoaded ? loaded.items : NO_ITEMS;
 
@@ -43,7 +43,7 @@ export function CartProvider({ children }) {
   const fetchItems = async () => (await cartService.getCart(shopSlug)).data.items || [];
 
   useEffect(() => {
-    if (!scope || !authReady) return undefined;
+    if (!scope) return undefined;
     let stale = false;
 
     const load = async () => {
@@ -54,13 +54,16 @@ export function CartProvider({ children }) {
       if (guestItems.length > 0) {
         writeGuestCart(shopSlug, []);
         guestCartMove.current = (async () => {
+          const notMoved = [];
           for (const item of guestItems) {
             try {
-              await cartService.addToCart(item.product_id, item.quantity);
+              await cartService.addToCart(shopSlug, item.product_id, item.quantity);
             } catch (error) {
               console.error(`Could not move ${item.name} to the signed-in cart:`, error);
+              if (!error.response) notMoved.push(item); // no connection: try again next time
             }
           }
+          if (notMoved.length > 0) writeGuestCart(shopSlug, notMoved);
         })();
       }
       await guestCartMove.current; // may have been started by an earlier run of this effect
@@ -80,7 +83,7 @@ export function CartProvider({ children }) {
       stale = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- scope covers shopSlug and userId
-  }, [scope, authReady]);
+  }, [scope]);
 
   /**
    * Add a product of the shop in scope. `productData` holds the fields the server returns
@@ -89,7 +92,7 @@ export function CartProvider({ children }) {
   const addToCart = async (productId, quantity, productData) => {
     try {
       if (!isGuest) {
-        await cartService.addToCart(productId, quantity);
+        await cartService.addToCart(shopSlug, productId, quantity);
         const items = await fetchItems();
         changeItems(() => items);
         return { success: true };
@@ -133,7 +136,7 @@ export function CartProvider({ children }) {
     clearTimeout(updateTimers.current[productId]);
     updateTimers.current[productId] = setTimeout(async () => {
       try {
-        await cartService.updateCartItem(productId, quantity);
+        await cartService.updateCartItem(shopSlug, productId, quantity);
       } catch (error) {
         console.error('Failed to update quantity:', error);
         const items = await fetchItems().catch(() => null);
@@ -153,23 +156,11 @@ export function CartProvider({ children }) {
 
     clearTimeout(updateTimers.current[productId]);
     try {
-      await cartService.removeFromCart(productId);
+      await cartService.removeFromCart(shopSlug, productId);
     } catch (error) {
       console.error('Failed to remove from cart:', error);
       const items = await fetchItems().catch(() => null);
       if (items) changeItems(() => items);
-    }
-  };
-
-  /** Empty one shop's cart: by default the shop in scope. */
-  const clearCart = async (slug = shopSlug) => {
-    if (!slug) return;
-    try {
-      if (isGuest) writeGuestCart(slug, []);
-      else await cartService.clearCart(slug);
-      if (slug === shopSlug) changeItems(() => NO_ITEMS);
-    } catch (error) {
-      console.error('Failed to clear cart:', error);
     }
   };
 
@@ -181,7 +172,6 @@ export function CartProvider({ children }) {
     addToCart,
     updateQuantity,
     removeFromCart,
-    clearCart,
   };
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

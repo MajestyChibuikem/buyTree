@@ -156,6 +156,10 @@ Fixed afterwards (branch `feat/mobile-product-page`):
 
 - **Buyers can check out without an account.** This audit missed it: the server and the checkout page accepted guests, but "Buy now" and every cart button sent them to the login page, and a guest's cart didn't record which seller each item came from.
 - **Each shop is walled off.** Every shop has its own cart, checkout and orders pages under its own address. Adding at one shop used to clear the cart from another; now neither touches the other, and one payment only ever covers one shop.
+- **Buyer accounts are optional and signed in to per shop.** Creating an account at a shop used to make the buyer a seller. The same email and password work at every shop, but a login at one opens nothing at another or in the seller portal.
+- **Password reset works.** It wrote to a column that doesn't exist, and its pages called a wrong address, so nobody could have reset a password.
+- **A wrong password on the seller login shows its message.** The page used to reload and lose it.
+- **The shop chat no longer sends visitors to the seller login page.** It needs a login, so only signed-in buyers see it.
 - **Product photos show on phones.** The main photo was 0px tall on phones and tablets.
 
 ## Proposed roadmap

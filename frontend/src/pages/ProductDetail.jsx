@@ -2,9 +2,10 @@ import { useState, useEffect } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
 import { useParams, useNavigate } from 'react-router-dom';
 import { productService, sellerService, reviewService } from '../services/api';
-import { useAuth } from '../context/AuthContext';
+import { useShopAccount } from '../context/ShopAccountContext';
 import { useCart } from '../context/CartContext';
 import ProductGallery from '../components/ProductGallery';
+import ShopNavAccount from '../components/ShopNavAccount';
 import ReviewList from '../components/reviews/ReviewList';
 import ReviewForm from '../components/reviews/ReviewForm';
 import ShopSEO from '../components/SEO/ShopSEO';
@@ -15,7 +16,8 @@ import { shopPath } from '../utils/shopScope';
 export default function ProductDetail() {
   const { shopSlug, productSlug } = useParams();
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { customer } = useShopAccount();
+  const customerId = customer?.id;
   const { addToCart: addToCartContext, itemCount } = useCart();
 
   const [product, setProduct] = useState(null);
@@ -33,10 +35,10 @@ export default function ProductDetail() {
   }, [productSlug, shopSlug]);
 
   useEffect(() => {
-    if (user && product) {
+    if (customerId && product) {
       checkUserPurchase();
     }
-  }, [user, product]);
+  }, [customerId, product]);
 
   const fetchProductData = async () => {
     setLoading(true);
@@ -70,7 +72,7 @@ export default function ProductDetail() {
 
   const checkUserPurchase = async () => {
     try {
-      const response = await reviewService.getReviewableProducts();
+      const response = await reviewService.getReviewableProducts(shopSlug);
       const reviewableProducts = response.data.products || [];
 
       const purchasedProduct = reviewableProducts.find(
@@ -222,21 +224,7 @@ export default function ProductDetail() {
                 )}
               </button>
               <div className="flex items-center justify-end space-x-4 sm:space-x-6">
-                {user && (
-                  <>
-                    <span className="text-zinc-500 hidden sm:inline text-xs font-bold tracking-widest uppercase">
-                      {user.firstName}
-                    </span>
-                    {user.role === 'seller' && (
-                      <button
-                        onClick={() => navigate('/seller/dashboard')}
-                        className="text-cinematic-dark hover:text-zinc-900 text-xs font-bold tracking-widest uppercase hidden sm:block transition-colors"
-                      >
-                        Dashboard
-                      </button>
-                    )}
-                  </>
-                )}
+                <ShopNavAccount />
 
                 <button
                   onClick={() => navigate(shopPath(shopSlug, '/cart'))}
@@ -377,7 +365,7 @@ export default function ProductDetail() {
               <div className="mt-12 sm:mt-24 border-t-2 border-zinc-900 pt-8 sm:pt-12">
                 <h2 className="text-2xl font-black text-zinc-900 tracking-tighter uppercase mb-8">Reviews</h2>
                 
-                {user && userPurchasedOrder && !showReviewForm && (
+                {customer && userPurchasedOrder && !showReviewForm && (
                   <div className="mb-12 bg-zinc-50 p-8 border border-zinc-100">
                     <p className="text-sm font-medium text-zinc-500 mb-6">
                       You purchased this piece in order #{userPurchasedOrder.orderNumber}. We'd love to hear your thoughts.

@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import ShopNavAccount from '../components/ShopNavAccount';
 import { useCart } from '../context/CartContext';
 import { useShopContext } from '../context/ShopContext';
 import { motion as Motion } from 'framer-motion';
@@ -11,7 +11,6 @@ const minOrderValue = 4000;
 // The cart of one shop: /shop/:shopSlug/cart.
 export default function Cart() {
   const navigate = useNavigate();
-  const { user } = useAuth();
   const { shopSlug, currentShop } = useShopContext();
   const { cartItems, loading, updateQuantity, removeFromCart, cartTotal: total } = useCart();
   const shopName = currentShop?.shop_name || cartItems[0]?.shop_name;
@@ -71,21 +70,7 @@ export default function Cart() {
               </div>
             </div>
             <div className="flex items-center space-x-6">
-              {user && (
-                <>
-                  <span className="text-zinc-500 hidden sm:inline text-xs font-bold tracking-widest uppercase">
-                    {user.firstName}
-                  </span>
-                  {user.role === 'seller' && (
-                    <button
-                      onClick={() => navigate('/seller/dashboard')}
-                      className="text-cinematic-dark hover:text-zinc-900 text-xs font-bold tracking-widest uppercase hidden sm:block transition-colors"
-                    >
-                      Dashboard
-                    </button>
-                  )}
-                </>
-              )}
+              <ShopNavAccount />
             </div>
           </div>
         </div>

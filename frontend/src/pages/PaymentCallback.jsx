@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { orderService } from '../services/api';
-import { useCart } from '../context/CartContext';
-import { rememberOrder, shopPath } from '../utils/shopScope';
+import { rememberOrder, shopPath, shopToken, writeShopData } from '../utils/shopScope';
 
 export default function PaymentCallback() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const cart = useCart();
-  const cartRef = useRef(cart);
   const verifiedReference = useRef(null);
   const [status, setStatus] = useState('verifying'); // verifying, success, failed, refund
   const [refundMessage, setRefundMessage] = useState('');
@@ -17,12 +14,8 @@ export default function PaymentCallback() {
   const [shopSlug, setShopSlug] = useState(null); // the shop being paid
 
   useEffect(() => {
-    cartRef.current = cart;
-  });
-
-  useEffect(() => {
     const reference = searchParams.get('reference');
-    // Verify each payment once: clearing the cart re-renders this page.
+    // Verify each payment once, even if the effect runs again.
     if (reference && verifiedReference.current === reference) return;
     verifiedReference.current = reference;
 
@@ -46,19 +39,16 @@ export default function PaymentCallback() {
           const token = firstOrder?.trackingToken;
           if (token) {
             setTrackingToken(token);
-            if (slug) rememberOrder(slug, token);
+            // A signed-in buyer's order is in their account, on any device
+            if (!shopToken(slug)) rememberOrder(slug, token);
           }
 
-          // Empty this shop's cart; carts at other shops are untouched
-          await cartRef.current.clearCart(slug);
+          // Empty the guest cart of this shop only. The server does it for signed-in buyers.
+          writeShopData(slug, 'cart', []);
 
           // Redirect to orders or tracking page after 3 seconds
           setTimeout(() => {
-            if (token) {
-              navigate(`/orders/track/${token}`);
-            } else {
-              navigate(slug ? shopPath(slug, '/orders') : '/orders');
-            }
+            navigate(shopPath(slug, token ? `/orders/${token}` : '/orders'));
           }, 3000);
         } else {
           setStatus('failed');
@@ -139,7 +129,7 @@ export default function PaymentCallback() {
             </p>
 
             <button
-              onClick={() => navigate(trackingToken ? `/orders/track/${trackingToken}` : ordersPath)}
+              onClick={() => navigate(trackingToken ? `${ordersPath}/${trackingToken}` : ordersPath)}
               className="mt-4 w-full px-6 py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition-colors"
             >
               {trackingToken ? 'Track Order' : 'View Orders'}

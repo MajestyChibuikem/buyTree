@@ -1,9 +1,13 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import axios from 'axios';
+import { Link, useSearchParams } from 'react-router-dom';
 import CinematicAuthLayout from '../layouts/CinematicAuthLayout';
+import { passwordResetService } from '../services/api';
+import { shopPath } from '../utils/shopScope';
+
 export default function ForgotPassword() {
-  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const shopSlug = searchParams.get('shop'); // set when a buyer came from a shop
+  const loginPath = shopSlug ? shopPath(shopSlug, '/login') : '/login';
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -22,15 +26,12 @@ export default function ForgotPassword() {
     try {
       setLoading(true);
 
-      const response = await axios.post(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/password-reset/request`,
-        { email }
-      );
+      const response = await passwordResetService.request(email, shopSlug);
 
-      if (response.data.success) {
+      if (response.success) {
         setSuccess(true);
       } else {
-        setError(response.data.message || 'Failed to send reset email');
+        setError(response.message || 'Failed to send reset email');
       }
     } catch (err) {
       console.error('Forgot password error:', err);
@@ -43,7 +44,7 @@ export default function ForgotPassword() {
   return (
     <CinematicAuthLayout
       title="Lost access?"
-      subtitle="Enter your email to regain access to your dashboard."
+      subtitle={shopSlug ? 'Enter your email and we\'ll send you a link to choose a new password.' : 'Enter your email to regain access to your dashboard.'}
       imageSrc="https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80"
     >
       <div>
@@ -53,7 +54,7 @@ export default function ForgotPassword() {
           </h2>
           <p className="text-zinc-400">
             Remembered it?{' '}
-            <Link to="/login" className="text-cinematic-light hover:text-white transition-colors underline-offset-4 hover:underline">
+            <Link to={loginPath} className="text-cinematic-light hover:text-white transition-colors underline-offset-4 hover:underline">
               Log in instead
             </Link>
           </p>
@@ -86,7 +87,7 @@ export default function ForgotPassword() {
               </button>
 
               <Link
-                to="/login"
+                to={loginPath}
                 className="block w-full py-3.5 px-4 bg-cinematic-light hover:bg-cinematic-light/90 text-zinc-950 font-bold rounded-lg transition-all text-center"
               >
                 Back to Login

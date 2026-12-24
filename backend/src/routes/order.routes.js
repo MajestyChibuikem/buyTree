@@ -18,22 +18,24 @@ const {
   confirmDeliveryByToken,
   createDisputeByToken,
 } = require('../controllers/orderController');
-const { authenticateToken, authenticateTokenOptional } = require('../middleware/auth');
+const { authenticateToken, authenticateBuyer, identifyBuyer } = require('../middleware/auth');
 const { limits } = require('../middleware/rateLimits');
 
 // Public / Guest Buyer routes
-router.post('/create', limits.createOrder, authenticateTokenOptional, createOrder);
+router.post('/create', limits.createOrder, identifyBuyer, createOrder);
 router.get('/verify/:reference', verifyPayment);
 router.get('/track/:trackingToken', limits.trackRead, getOrderByTrackingToken);
 router.post('/track/:trackingToken/confirm-delivery', limits.trackWrite, confirmDeliveryByToken);
 router.post('/track/:trackingToken/dispute', limits.trackWrite, createDisputeByToken);
+
+// A buyer signed in at a shop: their orders there, and nowhere else
+router.get('/user/shop/:shopSlug', authenticateBuyer, getUserOrdersByShop);
 
 // All routes below require seller or buyer authentication
 router.use(authenticateToken);
 
 // Authenticated Buyer routes
 router.get('/user', getUserOrders);
-router.get('/user/shop/:shopSlug', getUserOrdersByShop);
 router.post('/:orderId/confirm-delivery', confirmDelivery);
 
 // Order details and history (both buyer and seller can access)

@@ -5,7 +5,8 @@ const paymentService = require('../services/paymentService');
 const createOrder = async (req, res) => {
   try {
     const data = await paymentService.initializeCheckout({
-      userId: req.user ? req.user.id : null,
+      // Signed in at another shop means a guest at this one.
+      userId: req.shop && req.shop.id === Number(req.body.orders?.[0]?.sellerId) ? req.user.id : null,
       orders: req.body.orders,
       deliveryDetails: req.body.deliveryDetails,
     });
@@ -91,35 +92,18 @@ const getUserOrders = async (req, res) => {
 const getUserOrdersByShop = async (req, res) => {
   try {
     const userId = req.user.id;
-    const { shopSlug } = req.params;
-
-    // Validate shop exists
-    const shopResult = await db.query(
-      'SELECT id FROM sellers WHERE shop_slug = $1',
-      [shopSlug]
-    );
-
-    if (shopResult.rows.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: 'Shop not found',
-      });
-    }
-
-    const shopId = shopResult.rows[0].id;
-
     // Get orders for this shop only
     const result = await db.query(
       `SELECT
         o.id, o.order_number, o.total_amount, o.status, o.payment_status,
         o.delivery_name, o.delivery_phone, o.delivery_address,
-        o.estimated_delivery_date, o.created_at,
+        o.estimated_delivery_date, o.created_at, o.tracking_token,
         s.shop_name, s.shop_slug
       FROM orders o
       JOIN sellers s ON o.seller_id = s.id
       WHERE o.buyer_id = $1 AND o.seller_id = $2
       ORDER BY o.created_at DESC`,
-      [userId, shopId]
+      [userId, req.shop.id]
     );
 
     res.json({
@@ -790,7 +774,8 @@ const getOrderByTrackingToken = async (req, res) => {
         o.id, o.order_number, o.total_amount, o.platform_fee, o.seller_amount,
         o.status, o.payment_status, o.delivery_name, o.delivery_phone, o.delivery_address,
         o.estimated_delivery_date, o.notes, o.delivered_at, o.created_at, o.buyer_email,
-        o.tracking_token, s.shop_name, s.shop_slug
+        o.tracking_token, (o.buyer_id IS NOT NULL) AS saved_to_account,
+        s.shop_name, s.shop_slug
       FROM orders o
       JOIN sellers s ON o.seller_id = s.id
       WHERE o.tracking_token = $1`,

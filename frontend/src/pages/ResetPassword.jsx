@@ -1,11 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
-import axios from 'axios';
 import CinematicAuthLayout from '../layouts/CinematicAuthLayout';
+import { passwordResetService } from '../services/api';
+import { shopPath } from '../utils/shopScope';
+
 export default function ResetPassword() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
+  const shopSlug = searchParams.get('shop'); // set when a buyer came from a shop
+  const loginPath = shopSlug ? shopPath(shopSlug, '/login') : '/login';
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -30,15 +34,13 @@ export default function ResetPassword() {
 
   const verifyToken = async () => {
     try {
-      const response = await axios.get(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/password-reset/verify/${token}`
-      );
+      const response = await passwordResetService.verify(token);
 
-      if (response.data.success) {
+      if (response.success) {
         setTokenValid(true);
-        setUserEmail(response.data.data.email);
+        setUserEmail(response.data.email);
       } else {
-        setError(response.data.message || 'Invalid or expired reset link');
+        setError(response.message || 'Invalid or expired reset link');
       }
     } catch (err) {
       console.error('Token verification error:', err);
@@ -71,22 +73,16 @@ export default function ResetPassword() {
     try {
       setLoading(true);
 
-      const response = await axios.post(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/password-reset/reset`,
-        {
-          token,
-          newPassword: password,
-        }
-      );
+      const response = await passwordResetService.reset(token, password, shopSlug);
 
-      if (response.data.success) {
+      if (response.success) {
         setSuccess(true);
         // Redirect to login after 3 seconds
         setTimeout(() => {
-          navigate('/login');
+          navigate(loginPath);
         }, 3000);
       } else {
-        setError(response.data.message || 'Failed to reset password');
+        setError(response.message || 'Failed to reset password');
       }
     } catch (err) {
       console.error('Password reset error:', err);
@@ -132,13 +128,13 @@ export default function ResetPassword() {
 
           <div className="space-y-4">
             <Link
-              to="/forgot-password"
+              to={`/forgot-password${shopSlug ? `?shop=${encodeURIComponent(shopSlug)}` : ''}`}
               className="block w-full py-3.5 px-4 bg-transparent border border-zinc-700 text-white hover:border-cinematic-light hover:text-cinematic-light rounded-lg transition-all font-medium"
             >
               Request New Link
             </Link>
             <Link
-              to="/login"
+              to={loginPath}
               className="block w-full py-3.5 px-4 bg-cinematic-light hover:bg-cinematic-light/90 text-zinc-950 font-bold rounded-lg transition-all"
             >
               Back to Login
@@ -181,7 +177,7 @@ export default function ResetPassword() {
             </p>
 
             <Link
-              to="/login"
+              to={loginPath}
               className="block w-full py-3.5 px-4 bg-cinematic-light hover:bg-cinematic-light/90 text-zinc-950 font-bold rounded-lg transition-all text-center"
             >
               Go to Login Now

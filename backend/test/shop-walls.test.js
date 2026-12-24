@@ -17,43 +17,44 @@ before(async () => {
 });
 after(async () => { await t.close(); });
 
-const cartAt = async (token, shop) => {
-  const res = await t.request('GET', `/api/cart${shop ? `?shop=${shop.shop_slug}` : ''}`, { token });
+// The same buyer, signed in at the shop given.
+const at = (buyer, shop) => t.shopTokenFor(buyer.id, shop.id);
+const cartAt = async (buyer, shop) => {
+  const res = await t.request('GET', '/api/cart', { token: at(buyer, shop) });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   return res.body.data.items.map((i) => i.product_id).sort();
 };
-const add = (token, product, quantity = 1) =>
-  t.request('POST', '/api/cart/add', { token, body: { productId: product.id, quantity } });
+const add = (buyer, shop, product, quantity = 1) =>
+  t.request('POST', '/api/cart/add', { token: at(buyer, shop), body: { productId: product.id, quantity } });
 
 const buyerWithBothCarts = async () => {
   const buyer = await createUser(t.db);
-  const token = t.tokenFor(buyer.id);
-  for (const p of [jacket, tee, powerBank]) {
-    const res = await add(token, p);
+  for (const [shop, p] of [[ada, jacket], [ada, tee], [tunde, powerBank]]) {
+    const res = await add(buyer, shop, p);
     assert.equal(res.status, 200, JSON.stringify(res.body));
   }
-  return token;
+  return buyer;
 };
 
 describe('a signed-in buyer shopping at two shops', () => {
   test('keeps a separate cart in each', async () => {
-    const token = await buyerWithBothCarts();
-    assert.deepEqual(await cartAt(token, ada), [jacket.id, tee.id].sort());
-    assert.deepEqual(await cartAt(token, tunde), [powerBank.id]);
+    const buyer = await buyerWithBothCarts();
+    assert.deepEqual(await cartAt(buyer, ada), [jacket.id, tee.id].sort());
+    assert.deepEqual(await cartAt(buyer, tunde), [powerBank.id]);
   });
 
   test("clearing one shop's cart leaves the other alone", async () => {
-    const token = await buyerWithBothCarts();
-    const res = await t.request('DELETE', `/api/cart/clear?shop=${ada.shop_slug}`, { token });
+    const buyer = await buyerWithBothCarts();
+    const res = await t.request('DELETE', '/api/cart/clear', { token: at(buyer, ada) });
     assert.equal(res.status, 200);
-    assert.deepEqual(await cartAt(token, ada), []);
-    assert.deepEqual(await cartAt(token, tunde), [powerBank.id]);
+    assert.deepEqual(await cartAt(buyer, ada), []);
+    assert.deepEqual(await cartAt(buyer, tunde), [powerBank.id]);
   });
 
   test("paying one shop leaves the other shop's cart alone", async () => {
-    const token = await buyerWithBothCarts();
+    const buyer = await buyerWithBothCarts();
     const init = await t.request('POST', '/api/orders/create', {
-      token,
+      token: at(buyer, tunde),
       body: {
         orders: [{ sellerId: tunde.id, items: [{ productId: powerBank.id, quantity: 1 }] }],
         deliveryDetails: guestDelivery(),
@@ -63,8 +64,33 @@ describe('a signed-in buyer shopping at two shops', () => {
     t.paystack.markPaid(init.body.data.reference);
     const done = await t.request('GET', `/api/orders/verify/${init.body.data.reference}`);
     assert.equal(done.status, 200);
-    assert.deepEqual(await cartAt(token, tunde), []);
-    assert.deepEqual(await cartAt(token, ada), [jacket.id, tee.id].sort());
+    assert.deepEqual(await cartAt(buyer, tunde), []);
+    assert.deepEqual(await cartAt(buyer, ada), [jacket.id, tee.id].sort());
+  });
+});
+
+describe('a login at one shop', () => {
+  const cartCall = (buyer, method, path, body) => t.request(method, `/api/cart${path}`, { token: at(buyer, ada), body });
+
+  test("can't touch another shop's products or cart", async () => {
+    const buyer = await buyerWithBothCarts();
+    const productId = powerBank.id;
+    assert.equal((await cartCall(buyer, 'POST', '/add', { productId, quantity: 1 })).status, 404);
+    assert.equal((await cartCall(buyer, 'PUT', '/update', { productId, quantity: 3 })).status, 404);
+    assert.equal((await cartCall(buyer, 'DELETE', `/remove/${productId}`)).status, 404);
+    assert.deepEqual(await cartAt(buyer, tunde), [powerBank.id]);
+  });
+
+  test("doesn't open the seller portal, even for the shop's own owner", async () => {
+    for (const path of ['/api/auth/me', '/api/orders/seller/orders', '/api/sellers/profile/me', '/api/orders/user']) {
+      const res = await t.request('GET', path, { token: at(ada.user, ada) });
+      assert.equal(res.status, 401, path);
+    }
+  });
+
+  test('and a seller portal login is not a login at a shop', async () => {
+    const res = await t.request('GET', '/api/cart', { token: t.tokenFor(ada.user.id) });
+    assert.equal(res.status, 401);
   });
 });
 

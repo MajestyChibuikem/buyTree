@@ -56,88 +56,34 @@ Links and browser storage go through `frontend/src/utils/shopScope.js`. If a sho
 Each shop has its own cart. Adding a product at one shop never touches the cart at another.
 
 - **Guests:** the cart, delivery details and recent orders are kept in the browser under `buytree:<shopSlug>:cart`, `:delivery` and `:orders`.
-- **Signed-in buyers:** the server keeps one `carts` row per user, and `GET /api/cart?shop=<slug>` and `DELETE /api/cart/clear?shop=<slug>` only see that shop's items.
+- **Signed-in buyers:** the server keeps one `carts` row per user, and `/api/cart` only sees and changes the items of the shop the buyer is signed in at.
 - **Payment:** `initializeCheckout` refuses an order with more than one shop (`MULTIPLE_SELLERS`), and refuses a product that doesn't belong to the shop being paid. Paying one shop leaves the carts at other shops alone.
 
 Covered by `backend/test/shop-walls.test.js`.
 
-#### 3. Shop-Filtered Orders
+#### 3. Optional Accounts, One Login per Shop
 
-```javascript
-// backend/src/controllers/orderController.js
-const getUserOrdersByShop = async (req, res) => {
-  const userId = req.user.id;
-  const { shopSlug } = req.params;
+Buyers never need an account. After paying as a guest, the order page offers to save the order and delivery details: the buyer only chooses a password.
 
-  // Validate shop exists
-  const shopResult = await db.query(
-    'SELECT id FROM sellers WHERE shop_slug = $1',
-    [shopSlug]
-  );
+One email has one account, usable at every shop, but signing in at a shop signs the buyer in there and nowhere else.
 
-  // Get orders for THIS SHOP ONLY
-  const result = await db.query(
-    `SELECT o.*, s.shop_name, s.shop_slug
-     FROM orders o
-     JOIN sellers s ON o.seller_id = s.id
-     WHERE o.buyer_id = $1 AND o.seller_id = $2
-     ORDER BY o.created_at DESC`,
-    [userId, shopId]
-  );
+| Login | Token | Opens |
+|---|---|---|
+| Seller portal (`/api/auth/login`) | `{ id }` | Dashboard, products, orders, admin |
+| Shop (`/api/shops/:shopSlug/account/login`) | `{ id, shop }` | That shop's cart, orders, reviews and chat for the buyer |
 
-  res.json({ success: true, data: result.rows });
-};
-```
+`middleware/auth.js` refuses either token in place of the other: `authenticateToken` for the portal, `authenticateBuyer` for a buyer at a shop, and `identifyBuyer` where guests are welcome too.
 
-**Database Index** (Migration 010):
-```sql
-CREATE INDEX idx_orders_buyer_seller_created
-ON orders(buyer_id, seller_id, created_at DESC);
-```
+- **Known email:** signing up at a second shop with a registered email answers `ACCOUNT_EXISTS` ("This email already has a BuyTree account"), without naming another shop. The buyer logs in and stays in the current shop.
+- **Saved details:** the next checkout is filled in from the buyer's latest order, at any shop, once they log in. Order history stays separate per shop.
+- **Guest orders** join an account only through their tracking link, never by email alone, because emails aren't verified at signup.
+- **In the browser** the login is kept under `buytree:<shopSlug>:session` and handled by `ShopAccountContext`.
 
-**Performance**: Index reduces shop-filtered order queries from O(n) to O(log n).
+Covered by `backend/test/shop-accounts.test.js`.
 
 #### 4. Shop Attribution Tracking
 
-**Frontend** (Signup page):
-```javascript
-// Pass shopSlug during registration
-const signupData = {
-  ...formData,
-  registeredViaShopSlug: shopSlug // Captured from URL
-};
-```
-
-**Backend** (Auth controller):
-```javascript
-// backend/src/controllers/authController.js
-let registeredViaShopId = null;
-if (registeredViaShopSlug) {
-  const seller = await db.query(
-    'SELECT id FROM sellers WHERE shop_slug = $1',
-    [registeredViaShopSlug]
-  );
-  registeredViaShopId = seller.rows[0]?.id;
-}
-
-// Insert user with shop attribution
-await db.query(
-  `INSERT INTO users (..., registered_via_shop_id)
-   VALUES (..., $6)`,
-  [..., registeredViaShopId]
-);
-```
-
-**Database Schema** (Migration 009):
-```sql
-ALTER TABLE users
-ADD COLUMN registered_via_shop_id INTEGER REFERENCES sellers(id);
-
-CREATE INDEX idx_users_registered_shop
-ON users(registered_via_shop_id);
-```
-
-**Analytics Value**: Track which shops drive customer acquisition. Reward top-performing sellers.
+`users.registered_via_shop_id` records the shop where a buyer created their account (migration 009).
 
 ---
 

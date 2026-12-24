@@ -104,7 +104,6 @@ export function createShopState({ shopName, firstName, brandColor, logoUrl, cata
     orders: [],
     reviews: [],
     views: {},
-    cart: [],
     intents: {},
     sim: {
       // The first customer arrives a few seconds after the dashboard opens.

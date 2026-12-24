@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
+import { useShopAccount } from '../context/ShopAccountContext';
+import { isDemoActive } from '../demo/storage';
 import { useShopContext } from '../context/ShopContext';
 import { orderService } from '../services/api';
 import { brandStyle } from '../utils/brand';
@@ -9,20 +10,24 @@ import { readShopData, shopPath, writeShopData } from '../utils/shopScope';
 
 export default function Checkout() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { customer } = useShopAccount();
   const { shopSlug, currentShop } = useShopContext();
   const { cartItems, loading: cartLoading, cartTotal: total } = useCart();
   const [loading, setLoading] = useState(false);
 
-  // Saved per shop: what a buyer types at one shop isn't shown at another.
-  const [deliveryDetails, setDeliveryDetails] = useState(() => ({
-    name: '',
-    email: '',
-    phone: '',
-    address: '',
-    ...readShopData(shopSlug, 'delivery', {}),
-    notes: '',
-  }));
+  // Saved per shop: what a buyer types at one shop isn't shown at another, unless they
+  // log in, which fills the gaps from their last order.
+  const [deliveryDetails, setDeliveryDetails] = useState(() => {
+    const typedHere = readShopData(shopSlug, 'delivery', {});
+    const pick = (field) => typedHere[field] || customer?.delivery?.[field] || '';
+    return {
+      name: pick('name'),
+      email: typedHere.email || '',
+      phone: pick('phone'),
+      address: pick('address'),
+      notes: '',
+    };
+  });
 
   useEffect(() => {
     // After a reload (e.g. coming back from Paystack) the cart isn't there yet; don't bounce the buyer.
@@ -60,7 +65,7 @@ export default function Checkout() {
       alert('Please enter your full name');
       return false;
     }
-    if (!user) {
+    if (!customer) {
       if (!deliveryDetails.email || !deliveryDetails.email.trim()) {
         alert('Please enter your email address');
         return false;
@@ -98,7 +103,10 @@ export default function Checkout() {
         items: cartItems.map((item) => ({ productId: item.product_id, quantity: item.quantity })),
       }];
 
-      const response = await orderService.createOrder({ orders, deliveryDetails });
+      const response = await orderService.createOrder(shopSlug, {
+        orders,
+        deliveryDetails: { ...deliveryDetails, email: customer?.email || deliveryDetails.email },
+      });
 
       if (response.success) {
         window.location.href = response.data.authorization_url;
@@ -147,7 +155,23 @@ export default function Checkout() {
           {/* Form */}
           <div className="lg:col-span-7 xl:col-span-8">
             <h1 className="text-4xl font-black tracking-tighter text-zinc-900 mb-2 uppercase">Delivery</h1>
-            <p className="text-xs font-bold uppercase tracking-widest text-zinc-400 mb-12 min-h-4">{shopName}</p>
+            <p className="text-xs font-bold uppercase tracking-widest text-zinc-400 min-h-4">{shopName}</p>
+            <p className="text-sm text-zinc-500 mt-3 mb-14">
+              {customer ? (
+                <>Ordering as <span className="font-bold text-zinc-900 [overflow-wrap:anywhere]">{customer.email}</span></>
+              ) : !isDemoActive() && (
+                <>
+                  No account needed. Bought before?{' '}
+                  <Link
+                    to={`${shopPath(shopSlug, '/login')}?next=/checkout`}
+                    className="font-bold text-zinc-900 underline underline-offset-4 hover:text-cinematic-dark"
+                  >
+                    Log in
+                  </Link>{' '}
+                  to fill in your details.
+                </>
+              )}
+            </p>
 
             <form className="space-y-12">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-12">
@@ -190,7 +214,7 @@ export default function Checkout() {
                 </div>
               </div>
 
-              {!user && (
+              {!customer && (
                 <div className="relative">
                   <input
                     type="email"

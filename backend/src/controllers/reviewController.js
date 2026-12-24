@@ -32,7 +32,6 @@ const updateSellerRating = async (sellerId) => {
 // Create a review
 const createReview = async (req, res) => {
   try {
-    const userId = req.user ? req.user.id : null;
     const { productId, orderId, rating, title, comment, images, trackingToken, displayName } = req.body;
 
     // Validate required fields
@@ -51,15 +50,16 @@ const createReview = async (req, res) => {
       });
     }
 
-    // Verify the purchase and get the order details
+    // Verify the purchase: by the order's tracking link, or by who is signed in at the shop
     let purchaseCheck;
-    if (userId) {
+    if (req.user && !trackingToken) {
       purchaseCheck = await db.query(
-        `SELECT o.id, o.seller_id
+        `SELECT o.id, o.seller_id, o.buyer_id
          FROM orders o
          JOIN order_items oi ON o.id = oi.order_id
-         WHERE o.id = $1 AND o.buyer_id = $2 AND oi.product_id = $3 AND o.payment_status = 'paid'`,
-        [orderId, userId, productId]
+         WHERE o.id = $1 AND o.buyer_id = $2 AND oi.product_id = $3 AND o.seller_id = $4
+           AND o.payment_status = 'paid'`,
+        [orderId, req.user.id, productId, req.shop.id]
       );
     } else {
       if (!trackingToken) {
@@ -69,7 +69,7 @@ const createReview = async (req, res) => {
         });
       }
       purchaseCheck = await db.query(
-        `SELECT o.id, o.seller_id
+        `SELECT o.id, o.seller_id, o.buyer_id
          FROM orders o
          JOIN order_items oi ON o.id = oi.order_id
          WHERE o.id = $1 AND o.tracking_token = $2 AND oi.product_id = $3 AND o.payment_status = 'paid'`,
@@ -106,7 +106,7 @@ const createReview = async (req, res) => {
        RETURNING *`,
       [
         productId,
-        userId || null,
+        purchaseCheck.rows[0].buyer_id,
         orderId,
         rating,
         title || null,
@@ -546,6 +546,7 @@ const getReviewableProducts = async (req, res) => {
       JOIN orders o ON oi.order_id = o.id
       JOIN products p ON oi.product_id = p.id
       WHERE o.buyer_id = $1
+        AND o.seller_id = $2
         AND o.payment_status = 'paid'
         AND o.status = 'delivered'
         AND NOT EXISTS (
@@ -555,7 +556,7 @@ const getReviewableProducts = async (req, res) => {
             AND r.order_id = o.id
         )
       ORDER BY o.delivered_at DESC`,
-      [buyerId]
+      [buyerId, req.shop.id]
     );
 
     res.json({

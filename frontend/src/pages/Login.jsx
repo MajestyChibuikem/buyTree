@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { sellerService } from '../services/api';
+import { shopPath } from '../utils/shopScope';
 import CinematicAuthLayout from '../layouts/CinematicAuthLayout';
 
 export default function Login() {
@@ -15,20 +15,6 @@ export default function Login() {
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [authMode, setAuthMode] = useState('seller'); // default to seller
-
-  // Shop branding state
-  const shopSlug = searchParams.get('shopSlug');
-  const [shop, setShop] = useState(null);
-
-  // Fetch shop data if shopSlug is present
-  useEffect(() => {
-    if (shopSlug) {
-      sellerService.getSellerBySlug(shopSlug)
-        .then(res => setShop(res.data.seller))
-        .catch(err => console.error('Error fetching shop:', err));
-    }
-  }, [shopSlug]);
 
   const handleChange = (e) => {
     setFormData({
@@ -51,18 +37,14 @@ export default function Login() {
       setTimeout(() => {
         const user = JSON.parse(localStorage.getItem('user') || '{}');
 
-        if (shopSlug) {
-          navigate(`/shop/${shopSlug}`);
-        } else if (redirectParam) {
+        if (redirectParam) {
           navigate(redirectParam);
         } else if (user.role === 'admin') {
           navigate('/admin/dashboard');
         } else if (user.role === 'seller') {
           navigate('/seller/dashboard');
-        } else if (authMode === 'seller') {
-          navigate('/become-seller');
         } else {
-          navigate('/orders');
+          navigate('/become-seller');
         }
       }, 100);
     } else {
@@ -71,6 +53,10 @@ export default function Login() {
 
     setLoading(false);
   };
+
+  // Old shop links: buyers have their own page, inside the shop.
+  const shopSlug = searchParams.get('shopSlug');
+  if (shopSlug) return <Navigate to={shopPath(shopSlug, '/login')} replace />;
 
   return (
     <CinematicAuthLayout 

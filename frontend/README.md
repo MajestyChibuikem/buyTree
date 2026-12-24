@@ -25,9 +25,11 @@ Think Shopify, not Amazon — there is no central marketplace feed.
 | `/shop/:shopSlug/product/:productSlug` | Buyers | Product page |
 | `/shop/:shopSlug/cart`, `/shop/:shopSlug/checkout` | Buyers (guests allowed) | That shop's cart and Paystack checkout |
 | `/shop/:shopSlug/orders` | Buyers (guests allowed) | Order lookup, and orders placed at that shop from this browser |
+| `/shop/:shopSlug/orders/:trackingToken` | Buyers (guests allowed) | Order tracking and reviews; offers guests to save their details |
+| `/shop/:shopSlug/login`, `/shop/:shopSlug/signup` | Buyers (optional) | Login for that shop only |
 | `/payment/callback` | Buyers (guests allowed) | Where Paystack returns the buyer |
 | `/orders` | Buyers (guests allowed) | Order lookup outside any shop |
-| `/orders/track/:trackingToken` | Buyers (guests allowed) | Order tracking and reviews |
+| `/orders/track/:trackingToken` | Buyers (guests allowed) | Tracking links in emails; opens the order inside its shop |
 | `/login`, `/signup` | Sellers | Seller portal sign-in |
 | `/seller/*` | Sellers | Dashboard, products, orders, analytics |
 | `/admin/*` | Admins | Seller approval, orders, platform analytics |
@@ -38,7 +40,7 @@ Think Shopify, not Amazon — there is no central marketplace feed.
 src/
   pages/        One component per route
   components/   Shared UI (auth, orders, reviews, SEO, chat widget)
-  context/      AuthContext, CartContext (per-shop carts), ShopContext (branding)
+  context/      AuthContext, ShopContext (the shop in the address), ShopAccountContext (buyer login per shop), CartContext (cart per shop)
   layouts/      Cinematic auth and dashboard layouts
   services/     API client
   demo/         Demo mode: in-browser API, demo shop data, simulated customers

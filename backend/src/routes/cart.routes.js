@@ -7,15 +7,15 @@ const {
   removeFromCart,
   clearCart,
 } = require('../controllers/cartController');
-const { authenticateToken } = require('../middleware/auth');
+const { authenticateBuyer } = require('../middleware/auth');
 
-// All cart routes require authentication
-router.use(authenticateToken);
+// For buyers signed in at a shop; guests' carts stay in their browser
+router.use(authenticateBuyer);
 
-router.get('/', getCart); // Get cart with items (?shop=slug for one shop's)
+router.get('/', getCart); // Get cart with items
 router.post('/add', addToCart); // Add item to cart
 router.put('/update', updateCartItem); // Update item quantity
 router.delete('/remove/:productId', removeFromCart); // Remove item from cart
-router.delete('/clear', clearCart); // Clear items (?shop=slug for one shop's)
+router.delete('/clear', clearCart); // Clear items
 
 module.exports = router;
