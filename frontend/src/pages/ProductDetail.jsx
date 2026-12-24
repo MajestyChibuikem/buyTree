@@ -98,46 +98,36 @@ export default function ProductDetail() {
     }).format(price);
   };
 
-  const handleAddToCart = async () => {
-    const productData = {
-      product_name: product.name,
+  // Same fields the server returns for a signed-in cart, so the cart and checkout
+  // pages work the same for guests (whose cart lives only in this browser).
+  const addSelectionToCart = async () => {
+    const result = await addToCartContext(product.id, quantity, {
+      name: product.name,
+      slug: product.slug,
       price: product.price,
-      product_image_url: product.image_url,
-      product_slug: product.slug,
-      shop_slug: shopSlug,
-    };
-
-    const result = await addToCartContext(product.id, quantity, productData);
-    if (result.success) {
-      alert(`Added ${quantity} × ${product.name} to cart!`);
-    } else {
+      quantity_available: product.quantity_available,
+      image_urls: product.image_urls,
+      seller_id: shop.id,
+      shop_name: shop.shop_name,
+      shop_slug: shop.shop_slug,
+    });
+    if (!result.success && !result.cancelled) {
       alert(result.error || 'Failed to add to cart');
+    }
+    return result.success;
+  };
+
+  const handleAddToCart = async () => {
+    if (await addSelectionToCart()) {
+      alert(`Added ${quantity} × ${product.name} to cart!`);
     }
   };
 
+  // Buyers never need an account: checkout asks guests for their email instead.
   const handleBuyNow = async () => {
-    const productData = {
-      product_name: product.name,
-      price: product.price,
-      product_image_url: product.image_url,
-      product_slug: product.slug,
-      shop_slug: shopSlug,
-    };
-
-    const result = await addToCartContext(product.id, quantity, productData);
-
-    if (!result.success) {
-      alert(result.error || 'Failed to add to cart');
-      return;
+    if (await addSelectionToCart()) {
+      navigate('/checkout');
     }
-
-    if (!user) {
-      const currentPath = `/shop/${shopSlug}/product/${productSlug}`;
-      navigate(`/login?redirect=${encodeURIComponent(currentPath)}`);
-      return;
-    }
-
-    navigate('/checkout');
   };
 
   const handleShare = (platform) => {
@@ -231,7 +221,7 @@ export default function ProductDetail() {
                 )}
               </button>
               <div className="flex items-center justify-end space-x-4 sm:space-x-6">
-                {user ? (
+                {user && (
                   <>
                     <span className="text-zinc-500 hidden sm:inline text-xs font-bold tracking-widest uppercase">
                       {user.firstName}
@@ -244,15 +234,6 @@ export default function ProductDetail() {
                         Dashboard
                       </button>
                     )}
-                  </>
-                ) : (
-                  <>
-                    <button
-                      onClick={() => navigate('/login')}
-                      className="text-zinc-500 hover:text-zinc-900 text-xs font-bold tracking-widest uppercase transition-colors"
-                    >
-                      Login
-                    </button>
                   </>
                 )}
 

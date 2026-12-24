@@ -188,7 +188,7 @@ export default function Cart() {
                       {/* Items */}
                       <div className="space-y-8">
                         {sellerGroup.items.map((item) => (
-                          <div key={item.id} className="flex gap-6 sm:gap-8 group">
+                          <div key={item.product_id} className="flex gap-6 sm:gap-8 group">
                             {/* Product Image */}
                             <button
                               onClick={() => navigate(`/shop/${item.shop_slug}/product/${item.slug}`)}
@@ -269,26 +269,17 @@ export default function Cart() {
                           </div>
                         )}
 
-                        {!user ? (
-                          <button
-                            onClick={() => navigate('/login?redirect=/checkout')}
-                            className="px-8 py-3 bg-zinc-900 text-white font-black uppercase tracking-widest text-[10px] hover:bg-cinematic-dark transition-colors"
-                          >
-                            Login to Checkout
-                          </button>
-                        ) : (
-                          <button
-                            onClick={() => handleCheckoutStore(sellerId)}
-                            disabled={!storeMeetsMinimum}
-                            className={`px-8 py-3 font-black uppercase tracking-widest text-[10px] transition-colors ${
-                              storeMeetsMinimum
-                                ? 'bg-zinc-900 text-white hover:bg-cinematic-dark'
-                                : 'bg-zinc-100 text-zinc-400 cursor-not-allowed'
-                            }`}
-                          >
-                            Checkout This Store
-                          </button>
-                        )}
+                        <button
+                          onClick={() => handleCheckoutStore(sellerId)}
+                          disabled={!storeMeetsMinimum}
+                          className={`px-8 py-3 font-black uppercase tracking-widest text-[10px] transition-colors ${
+                            storeMeetsMinimum
+                              ? 'bg-zinc-900 text-white hover:bg-cinematic-dark'
+                              : 'bg-zinc-100 text-zinc-400 cursor-not-allowed'
+                          }`}
+                        >
+                          Checkout This Store
+                        </button>
                       </div>
                     </div>
                   );
@@ -330,25 +321,16 @@ export default function Cart() {
                   </div>
                 )}
 
-                {!user ? (
-                  <button
-                    onClick={() => navigate('/login?redirect=/checkout')}
-                    className="w-full px-8 py-5 bg-zinc-900 text-white font-black uppercase tracking-widest text-xs hover:bg-cinematic-dark transition-colors mb-4"
-                  >
-                    Login to Checkout
-                  </button>
-                ) : (
-                  <button
-                    onClick={handleCheckoutAll}
-                    disabled={total < minOrderValue}
-                    className="w-full px-8 py-5 bg-zinc-900 text-white font-black uppercase tracking-widest text-xs hover:bg-cinematic-dark transition-colors mb-4 disabled:bg-zinc-200 disabled:text-zinc-400 disabled:cursor-not-allowed"
-                  >
-                    Checkout All ({sellerGroups.length} Stores)
-                  </button>
-                )}
+                <button
+                  onClick={handleCheckoutAll}
+                  disabled={total < minOrderValue}
+                  className="w-full px-8 py-5 bg-zinc-900 text-white font-black uppercase tracking-widest text-xs hover:bg-cinematic-dark transition-colors mb-4 disabled:bg-zinc-200 disabled:text-zinc-400 disabled:cursor-not-allowed"
+                >
+                  {sellerGroups.length > 1 ? `Checkout All (${sellerGroups.length} Stores)` : 'Checkout'}
+                </button>
 
                 <p className="text-[10px] text-center font-bold uppercase tracking-widest text-zinc-400">
-                  Or checkout stores individually
+                  {sellerGroups.length > 1 ? 'Or checkout stores individually' : 'No account needed'}
                 </p>
               </div>
             </div>
@@ -365,21 +347,12 @@ export default function Cart() {
               <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Total</p>
               <p className="text-xl font-black text-zinc-900">{formatPrice(total)}</p>
             </div>
-            {!user ? (
-              <button
-                onClick={() => navigate('/login?redirect=/checkout')}
-                className="px-6 py-4 bg-zinc-900 text-white font-black uppercase tracking-widest text-[10px]"
-              >
-                LOGIN TO CHECKOUT
-              </button>
-            ) : (
-              <button
-                onClick={handleCheckoutAll}
-                className="px-6 py-4 bg-zinc-900 text-white font-black uppercase tracking-widest text-[10px]"
-              >
-                CHECKOUT ALL
-              </button>
-            )}
+            <button
+              onClick={handleCheckoutAll}
+              className="px-6 py-4 bg-zinc-900 text-white font-black uppercase tracking-widest text-xs"
+            >
+              {sellerGroups.length > 1 ? 'Checkout all' : 'Checkout'}
+            </button>
           </div>
         </div>
       )}

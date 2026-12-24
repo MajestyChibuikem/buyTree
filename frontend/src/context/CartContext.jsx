@@ -163,13 +163,17 @@ export function CartProvider({ children }) {
     const count = cartItems.length;
     setItemCount(count);
 
+    // Until the stored cart has loaded, cartItems is just the empty starting value;
+    // saving it would wipe the buyer's cart.
+    if (loading) return;
+
     // Save to localStorage whenever cart changes
     if (isGuest) {
       saveGuestCart(cartItems);
     } else {
       saveCartToLocalStorage(cartItems);
     }
-  }, [cartItems, isGuest]);
+  }, [cartItems, isGuest, loading]);
 
   // Save cart to localStorage
   const saveCartToLocalStorage = (items) => {
@@ -223,6 +227,7 @@ export function CartProvider({ children }) {
     const guestCart = loadGuestCart();
     if (guestCart.length > 0) {
       await transferGuestCartToUser();
+      setLoading(false);
       return;
     }
 
@@ -295,7 +300,7 @@ export function CartProvider({ children }) {
           );
 
           if (!confirmed) {
-            return { success: false, message: 'Cart not modified' };
+            return { success: false, cancelled: true };
           }
 
           // Clear cart before adding from different shop
@@ -308,8 +313,18 @@ export function CartProvider({ children }) {
         const currentCart = loadGuestCart();
         const existingItem = currentCart.find(item => item.product_id === productId);
 
+        const wanted = (existingItem?.quantity || 0) + quantity;
+        if (productData?.quantity_available !== undefined && wanted > productData.quantity_available) {
+          return {
+            success: false,
+            error: existingItem
+              ? `Only ${productData.quantity_available} available, and you already have ${existingItem.quantity} in your cart.`
+              : `Only ${productData.quantity_available} available.`,
+          };
+        }
+
         if (existingItem) {
-          existingItem.quantity += quantity;
+          Object.assign(existingItem, productData, { quantity: wanted }); // also refresh price and stock
         } else {
           currentCart.push({
             product_id: productId,

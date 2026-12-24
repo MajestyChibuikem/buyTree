@@ -152,6 +152,11 @@ Fixed afterwards (branch `fix/tracking-popups-headings`):
 - **Popups and menus close with Escape:** the order popup, the product form, the delivery and share popups, the admin action popup, the phone menu and the demo menu. They don't close while a save is in progress.
 - **Big figures fit small phones.** An amount like ₦12,450,000 used to break across two lines in the middle of the number, and "Products" was close to splitting. The large figures and headings now scale with the screen width below 640px. The tracking steps no longer run together on phones.
 
+Fixed afterwards (branch `feat/mobile-product-page`):
+
+- **Buyers can check out without an account.** This audit missed it: the server and the checkout page accepted guests, but "Buy now" and every cart button sent them to the login page, and a guest's cart didn't record which seller each item came from.
+- **Product photos show on phones.** The main photo was 0px tall on phones and tablets.
+
 ## Proposed roadmap
 
 **Phase 0: Stop the bleeding** (a few weeks)

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { orderService } from '../services/api';
 import { useCart } from '../context/CartContext';
@@ -6,15 +6,25 @@ import { useCart } from '../context/CartContext';
 export default function PaymentCallback() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { clearCart, refreshCart } = useCart();
+  const cart = useCart();
+  const cartRef = useRef(cart);
+  const verifiedReference = useRef(null);
   const [status, setStatus] = useState('verifying'); // verifying, success, failed, refund
   const [refundMessage, setRefundMessage] = useState('');
   const [orderData, setOrderData] = useState(null);
   const [trackingToken, setTrackingToken] = useState(null);
 
   useEffect(() => {
+    cartRef.current = cart;
+  });
+
+  useEffect(() => {
+    const reference = searchParams.get('reference');
+    // Verify each payment once: clearing the cart re-renders this page.
+    if (reference && verifiedReference.current === reference) return;
+    verifiedReference.current = reference;
+
     const verifyPayment = async () => {
-      const reference = searchParams.get('reference');
 
       if (!reference) {
         setStatus('failed');
@@ -35,10 +45,10 @@ export default function PaymentCallback() {
           }
 
           // Clear the cart after successful payment
-          await clearCart();
+          await cartRef.current.clearCart();
 
           // Also refresh cart to sync with server
-          await refreshCart();
+          await cartRef.current.refreshCart();
 
           // Redirect to orders or tracking page after 3 seconds
           setTimeout(() => {
@@ -65,7 +75,7 @@ export default function PaymentCallback() {
     };
 
     verifyPayment();
-  }, [searchParams, navigate, clearCart, refreshCart]);
+  }, [searchParams, navigate]);
 
   if (status === 'verifying') {
     return (

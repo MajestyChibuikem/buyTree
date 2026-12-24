@@ -10,7 +10,7 @@ export default function Checkout() {
   const location = useLocation();
   const { user } = useAuth();
   const { currentShop } = useShopContext();
-  const { cartItems, getCartTotal, clearCart, syncPendingUpdates } = useCart();
+  const { cartItems, loading: cartLoading, getCartTotal, clearCart, syncPendingUpdates } = useCart();
   const [loading, setLoading] = useState(false);
 
   const loadSavedDeliveryDetails = () => {
@@ -46,6 +46,9 @@ export default function Checkout() {
   }, [syncPendingUpdates]);
 
   useEffect(() => {
+    // After a reload (e.g. coming back from Paystack) the cart isn't there yet; don't bounce the buyer.
+    if (cartLoading) return;
+
     if (!currentShop) {
       if (cartItems.length > 0 && cartItems[0].shop_slug) {
         navigate(`/shop/${cartItems[0].shop_slug}`);
@@ -65,7 +68,7 @@ export default function Checkout() {
       alert('Minimum order value is ₦4,000');
       navigate('/cart');
     }
-  }, [cartItems, checkoutItems, currentShop, navigate]);
+  }, [cartLoading, cartItems, checkoutItems, currentShop, navigate]);
 
   const formatPrice = (price) => {
     return new Intl.NumberFormat('en-NG', {
@@ -277,7 +280,7 @@ export default function Checkout() {
                     htmlFor="email" 
                     className="absolute left-0 top-3 text-sm font-bold uppercase tracking-widest text-zinc-400 transition-all peer-focus:-top-6 peer-focus:text-xs peer-focus:text-cinematic-dark peer-[:not(:placeholder-shown)]:-top-6 peer-[:not(:placeholder-shown)]:text-xs peer-[:not(:placeholder-shown)]:text-zinc-900"
                   >
-                    Email Address (For Order Tracking) *
+                    Email (for tracking) *
                   </label>
                 </div>
               )}
@@ -332,7 +335,7 @@ export default function Checkout() {
                     <p className="text-xs font-bold uppercase tracking-widest text-zinc-900 mb-4">{sellerGroup.shopName}</p>
                     <div className="space-y-3">
                       {sellerGroup.items.map((item) => (
-                        <div key={item.id} className="flex justify-between items-start text-sm">
+                        <div key={item.product_id} className="flex justify-between items-start text-sm">
                           <span className="font-medium text-zinc-600 mr-4 leading-snug">
                             {item.quantity} × {item.name}
                           </span>
