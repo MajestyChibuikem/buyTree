@@ -187,10 +187,9 @@ Fixed afterwards (branch `feat/mobile-product-page`):
 - **Order tracking works after an order is sent out.** The pages and emails expected a `shipped` status that the backend never uses. Once a seller sent an order out, the buyer's progress bar went blank, no email went out, and the button to confirm delivery only appeared when it was too late to work.
 - **The payment result page no longer invites a second payment.** If a payment can't be confirmed, it tells the buyer not to pay again if they were charged, and lets them check again.
 
-Still to fix on these pages:
+- **The home page no longer shows made-up numbers** ("100+ stores launched" and similar).
 
-- The home page claims "100+ stores launched", "5,000+ orders delivered" and "10+ campuses connected" before launch.
-- "Export CSV" on the seller's Orders page does nothing.
+Still to fix: "Export CSV" on the seller's Orders page does nothing.
 
 ## Proposed roadmap
 

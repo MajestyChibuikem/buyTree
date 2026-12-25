@@ -341,7 +341,7 @@ export default function PureVisualsTemplate() {
         </div>
       </div>
 
-      {/* Section 5 — THE REACH (dark bg, full-bleed with stats) */}
+      {/* Section 5 — THE REACH (dark bg, full-bleed) */}
       <section
         ref={reachRef}
         className="relative z-10 h-screen overflow-hidden bg-black"
@@ -364,22 +364,6 @@ export default function PureVisualsTemplate() {
             <p className="mt-6 text-center text-[22px] font-light italic text-white/40">
               From dorm rooms to delivery trucks — BuyTree sellers are everywhere.
             </p>
-            <div className="mt-16 flex flex-wrap items-center justify-center gap-14 sm:gap-20">
-              {[
-                { num: '100+', label: 'Stores launched' },
-                { num: '5,000+', label: 'Orders delivered' },
-                { num: '10+', label: 'Campuses connected' },
-              ].map((s) => (
-                <div key={s.label} className="text-center">
-                  <div className="text-[48px] font-extrabold tracking-tight sm:text-[64px]" style={{ color: '#65E4CF' }}>
-                    {s.num}
-                  </div>
-                  <div className="mt-2 text-[18px] font-light text-white/40">
-                    {s.label}
-                  </div>
-                </div>
-              ))}
-            </div>
           </Motion.div>
         </div>
       </section>
