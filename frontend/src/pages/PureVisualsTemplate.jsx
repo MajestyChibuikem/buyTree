@@ -174,8 +174,9 @@ export default function PureVisualsTemplate() {
             className="absolute top-1/2 left-1/2 text-center"
             style={{ y: brandY, scale: brandScale, x: '-50%', translateY: '-50%', transformOrigin: 'center center', willChange: 'transform' }}
           >
+            {/* Sized from the screen so the whole word fits while it is scaled up 1.8 times */}
             <Motion.div
-              className="text-[120px] font-extrabold tracking-widest leading-none sm:text-[160px]"
+              className="text-[min(9.8vw,160px)] font-extrabold tracking-widest leading-none"
               style={{ color: '#056363', opacity: brandColorOpacity }}
             >
               {brand}

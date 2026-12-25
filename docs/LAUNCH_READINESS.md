@@ -62,6 +62,8 @@ The cost is that BuyTree can't hold money while a delivery or dispute is open. I
 
 Checked by reading every page and opening each one in a browser at desktop width (1024px) and phone width (375px). Seller and admin pages were viewed with a throwaway mock API standing in for the backend.
 
+**Update:** every page now uses the cinematic design (branch `feat/cinematic-ui`, see the end of section 8). The two lists below are the original findings.
+
 **Routes:** all 24 pages exist and every one is routed. Every internal link points at a real route.
 
 **Using the new cinematic design (15):** Home, Login, Signup, Forgot/Reset Password, Shop, Product, Cart, Checkout, Orders lookup, Order tracking, Seller Overview/Products/Orders/Analytics.
@@ -81,7 +83,7 @@ Checked by reading every page and opening each one in a browser at desktop width
 
 **Layout bugs found in the browser:**
 - **The seller dashboard is unusable on a phone.** At 375px the sidebar opens expanded and covers most of the screen, leaving the content in a thin strip. `CinematicDashboardLayout` has no mobile handling at all. Most Nigerian sellers will run their shop from a phone.
-- The home-page "BUYTREE" headline overflows: the screen shows "UYTRE" at 1024px and "YTR" on a phone. The size is fixed at 120–160px, so it doesn't scale with the screen.
+- ~~The home-page "BUYTREE" headline overflows: the screen shows "UYTRE" at 1024px and "YTR" on a phone.~~ Fixed: it's sized from the screen width.
 - The "+ Add Product" button on Seller Products is pushed against the right edge at 1024px.
 - The Checkout order summary looked cut off on the right at 1024px. This needs checking with a real cart.
 - There's no error boundary, so one component crash blanks the whole app with a white screen.
@@ -178,6 +180,18 @@ Fixed afterwards (branch `feat/mobile-product-page`):
 - **The shop chat no longer sends visitors to the seller login page.** It needs a login, so only signed-in buyers see it.
 - **Product photos show on phones.** The main photo was 0px tall on phones and tablets.
 
+**One design everywhere** (branch `feat/cinematic-ui`):
+
+- **All 8 old pages and the leftover components were restyled**, and about 830 lines of unused old CSS were removed. Admin pages share the seller dashboard's layout and turn into cards on phones.
+- **The old order page is gone.** Nothing linked to it. Its progress bar, status notes and WhatsApp link to the buyer moved into the seller's Orders page, and `/seller/order-management` redirects there. Its 30-day revenue and last-24-hours figures were dropped.
+- **Order tracking works after an order is sent out.** The pages and emails expected a `shipped` status that the backend never uses. Once a seller sent an order out, the buyer's progress bar went blank, no email went out, and the button to confirm delivery only appeared when it was too late to work.
+- **The payment result page no longer invites a second payment.** If a payment can't be confirmed, it tells the buyer not to pay again if they were charged, and lets them check again.
+
+Still to fix on these pages:
+
+- The home page claims "100+ stores launched", "5,000+ orders delivered" and "10+ campuses connected" before launch.
+- "Export CSV" on the seller's Orders page does nothing.
+
 ## Proposed roadmap
 
 **Phase 0: Stop the bleeding** (a few weeks)
@@ -190,7 +204,7 @@ Set up a test harness. Use real transactions (`pool.connect()` with one client p
 ~~Replace tracking tokens with random, unguessable ones and stop returning other orders through them~~ (done for new links). Enforce seller approval everywhere. ~~Remove the test-bank shortcuts~~ (done). ~~Turn rate limiting on~~ (done). Stop leaking errors to clients.
 
 **Phase 3: Seller and buyer experience**
-A mobile layout for the seller dashboard (first pass done in section 8). A shop branding settings page and API. Move the 8 remaining pages and 4 components to the cinematic design (payment result page first). Terms and Privacy pages, an admin disputes page, a 404 page, an error boundary. Delivery model, WhatsApp notifications, onboarding.
+A mobile layout for the seller dashboard (first pass done in section 8). A shop branding settings page and API. ~~Move the 8 remaining pages and 4 components to the cinematic design~~ (done). Terms and Privacy pages, an admin disputes page, a 404 page, an error boundary. Delivery model, WhatsApp notifications, onboarding.
 
 **Phase 4: Performance, observability, AI**
 Split the frontend bundle, add error tracking, then switch on the AI features.

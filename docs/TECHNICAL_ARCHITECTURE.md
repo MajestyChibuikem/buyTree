@@ -450,7 +450,7 @@ orders {
   total_amount: DECIMAL,
   platform_fee: DECIMAL,
   seller_amount: DECIMAL,
-  status: ENUM('pending', 'processing', 'shipped', 'delivered'),
+  status: ENUM('pending', 'processing', 'ready_for_pickup', 'in_transit', 'delivered', 'cancelled'),
   payment_status: ENUM('pending', 'paid', 'failed'),
   paystack_reference: VARCHAR UNIQUE,
   created_at: TIMESTAMP DEFAULT NOW()

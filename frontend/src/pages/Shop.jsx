@@ -448,7 +448,7 @@ export default function Shop() {
         </main>
       </div>
       {/* The chat needs a login (each message costs money), so visitors aren't shown it. */}
-      {(customer || isDemoActive()) && <ChatWidget shopSlug={shopSlug} />}
+      {(customer || isDemoActive()) && <div style={brandStyle(shop)}><ChatWidget shopSlug={shopSlug} /></div>}
     </>
   );
 }

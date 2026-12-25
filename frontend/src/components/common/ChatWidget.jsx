@@ -46,21 +46,14 @@ export default function ChatWidget({ shopSlug }) {
     <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end">
       {/* Chat panel */}
       {open && (
-        <div className="mb-3 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-gray-100 flex flex-col overflow-hidden" style={{ height: '460px' }}>
+        <div className="mb-3 w-[calc(100vw-2.5rem)] max-w-96 bg-white font-cinematic shadow-2xl border border-zinc-200 flex flex-col overflow-hidden" style={{ height: 'min(460px, 70vh)' }}>
           {/* Header */}
-          <div className="bg-emerald-500 px-4 py-3 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center">
-                <svg className="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z" />
-                </svg>
-              </div>
-              <div>
-                <p className="text-white text-sm font-semibold">Store Support</p>
-                <p className="text-emerald-100 text-xs">Typically replies instantly</p>
-              </div>
+          <div className="bg-zinc-900 px-5 py-4 flex items-center justify-between">
+            <div>
+              <p className="text-white text-xs font-black uppercase tracking-widest">Store Support</p>
+              <p className="text-zinc-400 text-xs mt-1">Typically replies instantly</p>
             </div>
-            <button onClick={() => setOpen(false)} className="text-white/70 hover:text-white">
+            <button onClick={() => setOpen(false)} aria-label="Close chat" className="p-2 -mr-2 text-zinc-400 hover:text-white transition-colors">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
@@ -68,14 +61,14 @@ export default function ChatWidget({ shopSlug }) {
           </div>
 
           {/* Messages */}
-          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-gray-50">
+          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-zinc-50">
             {messages.map((msg, i) => (
               <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                 <div
-                  className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
+                  className={`max-w-[80%] px-4 py-3 text-sm leading-relaxed ${
                     msg.role === 'user'
-                      ? 'bg-emerald-500 text-white rounded-br-sm'
-                      : 'bg-white text-gray-800 shadow-sm border border-gray-100 rounded-bl-sm'
+                      ? 'bg-zinc-900 text-white'
+                      : 'bg-white text-zinc-700 border border-zinc-200'
                   }`}
                 >
                   {msg.content}
@@ -84,10 +77,10 @@ export default function ChatWidget({ shopSlug }) {
             ))}
             {loading && (
               <div className="flex justify-start">
-                <div className="bg-white shadow-sm border border-gray-100 rounded-2xl rounded-bl-sm px-4 py-3 flex gap-1 items-center">
-                  <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                  <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                  <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                <div className="bg-white border border-zinc-200 px-4 py-3 flex gap-1 items-center">
+                  <span className="w-1.5 h-1.5 bg-zinc-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                  <span className="w-1.5 h-1.5 bg-zinc-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                  <span className="w-1.5 h-1.5 bg-zinc-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
                 </div>
               </div>
             )}
@@ -95,20 +88,22 @@ export default function ChatWidget({ shopSlug }) {
           </div>
 
           {/* Input */}
-          <div className="px-4 py-3 border-t border-gray-100 bg-white flex gap-2 items-end">
+          <div className="px-4 py-3 border-t border-zinc-200 bg-white flex gap-3 items-end">
             <textarea
               value={input}
               onChange={e => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder="Type a message…"
+              aria-label="Message"
               rows={1}
-              className="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 resize-none"
+              className="flex-1 bg-transparent border-b-2 border-zinc-200 py-2 text-base sm:text-sm text-zinc-900 focus:outline-none focus:border-zinc-900 transition-colors resize-none"
               style={{ maxHeight: '80px' }}
             />
             <button
               onClick={send}
               disabled={!input.trim() || loading}
-              className="bg-emerald-500 hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl p-2.5 transition-colors flex-shrink-0"
+              aria-label="Send"
+              className="bg-zinc-900 enabled:hover:bg-cinematic-dark disabled:opacity-30 disabled:cursor-not-allowed text-white p-3 transition-colors flex-shrink-0"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
@@ -121,8 +116,8 @@ export default function ChatWidget({ shopSlug }) {
       {/* FAB button */}
       <button
         onClick={() => setOpen(o => !o)}
-        className="w-14 h-14 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full shadow-lg flex items-center justify-center transition-colors"
-        aria-label="Open chat"
+        className="w-14 h-14 bg-cinematic-dark hover:bg-zinc-900 text-white rounded-full shadow-xl flex items-center justify-center transition-colors"
+        aria-label={open ? 'Close chat' : 'Open chat'}
       >
         {open ? (
           <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">

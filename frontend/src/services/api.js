@@ -430,3 +430,21 @@ export const aiService = {
 };
 
 export default api;
+
+// Admin endpoints. Never cached: these pages are for seeing what is happening now.
+const adminGet = async (path, params) => (await api.get(`/admin${path}`, { params })).data.data;
+
+export const adminService = {
+  getDashboard: () => adminGet('/dashboard'),
+  getSellers: (filters) => adminGet('/sellers', filters),
+  getOrders: (filters) => adminGet('/orders', filters),
+  getAnalytics: async ({ period }) => {
+    const [revenue, products] = await Promise.all([
+      adminGet('/analytics/revenue', { period }),
+      adminGet('/analytics/top-products', { period }),
+    ]);
+    return { ...revenue, topProducts: products.topProducts };
+  },
+  approveSeller: async (sellerId, notes) => (await mutate('put', `/admin/sellers/${sellerId}/approve`, { notes })).data,
+  suspendSeller: async (sellerId, reason) => (await mutate('put', `/admin/sellers/${sellerId}/suspend`, { reason })).data,
+};

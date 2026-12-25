@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { motion as Motion } from 'framer-motion';
 import { orderService } from '../services/api';
 import { rememberOrder, shopPath, shopToken, writeShopData } from '../utils/shopScope';
+
+const isProblem = (status) => status === 'failed' || status === 'refund';
 
 export default function PaymentCallback() {
   const navigate = useNavigate();
@@ -70,123 +73,97 @@ export default function PaymentCallback() {
     verifyPayment();
   }, [searchParams, navigate]);
 
-  const ordersPath = shopSlug ? shopPath(shopSlug, '/orders') : '/orders';
+  const orderPath = shopSlug ? shopPath(shopSlug, trackingToken ? `/orders/${trackingToken}` : '/orders') : '/orders';
+  const { eyebrow, title, message } = {
+    verifying: {
+      eyebrow: 'Payment',
+      title: 'One moment.',
+      message: "We're confirming your payment. Please keep this page open.",
+    },
+    success: {
+      eyebrow: 'Payment received',
+      title: 'Thank you.',
+      message: 'Your order is placed and the shop has been told to start on it.',
+    },
+    refund: {
+      eyebrow: 'Order not placed',
+      title: "We couldn't finish your order.",
+      message: refundMessage || 'Your payment will be refunded in full.',
+    },
+    failed: {
+      eyebrow: 'Payment not confirmed',
+      title: "We couldn't confirm your payment.",
+      message: "If your bank shows you've been charged, please don't pay again. Check again in a minute, or look for your order confirmation email.",
+    },
+  }[status];
 
-  if (status === 'verifying') {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="bg-white rounded-lg shadow p-8 max-w-md w-full mx-4">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-16 w-16 border-b-4 border-green-600 mx-auto"></div>
-            <h2 className="mt-6 text-2xl font-bold text-gray-900">Verifying Payment</h2>
-            <p className="mt-2 text-gray-600">Please wait while we confirm your payment...</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const primary = 'w-full sm:w-auto px-10 py-5 bg-zinc-900 text-white font-black uppercase tracking-widest text-xs hover:bg-cinematic-dark transition-colors';
+  const secondary = 'w-full sm:w-auto px-10 py-5 border-2 border-zinc-900 text-zinc-900 font-black uppercase tracking-widest text-xs hover:bg-zinc-900 hover:text-white transition-colors';
 
-  if (status === 'success') {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="bg-white rounded-lg shadow p-8 max-w-md w-full mx-4">
-          <div className="text-center">
-            {/* Success Icon */}
-            <div className="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-green-100">
-              <svg
-                className="h-10 w-10 text-green-600"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M5 13l4 4L19 7"
-                />
-              </svg>
-            </div>
-
-            <h2 className="mt-6 text-2xl font-bold text-gray-900">Payment Successful!</h2>
-            <p className="mt-2 text-gray-600">
-              Your order has been placed successfully.
-            </p>
-
-            {orderData && orderData.orders && (
-              <div className="mt-6 bg-gray-50 rounded-lg p-4">
-                <p className="text-sm font-semibold text-gray-900 mb-2">Order Numbers:</p>
-                {orderData.orders.map((order, idx) => (
-                  <p key={idx} className="text-sm text-gray-600 font-mono">
-                    {order.orderNumber}
-                  </p>
-                ))}
-              </div>
-            )}
-
-            <p className="mt-6 text-sm text-gray-500">
-              {trackingToken ? 'Redirecting to your order tracking...' : 'Redirecting to your orders...'}
-            </p>
-
-            <button
-              onClick={() => navigate(trackingToken ? `${ordersPath}/${trackingToken}` : ordersPath)}
-              className="mt-4 w-full px-6 py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition-colors"
-            >
-              {trackingToken ? 'Track Order' : 'View Orders'}
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Failed state
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-      <div className="bg-white rounded-lg shadow p-8 max-w-md w-full mx-4">
-        <div className="text-center">
-          {/* Error Icon */}
-          <div className="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-red-100">
-            <svg
-              className="h-10 w-10 text-red-600"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
-          </div>
+    <main className="min-h-screen bg-white font-cinematic text-zinc-900 flex items-center">
+      <Motion.div
+        key={status}
+        // No fade: a buyer who has just paid should never see an empty page
+        initial={{ y: 30 }}
+        animate={{ y: 0 }}
+        transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+        className="w-full max-w-4xl mx-auto px-6 lg:px-12 py-16"
+        role="status"
+      >
+        <p className={`font-bold tracking-[0.2em] uppercase text-xs mb-6 ${isProblem(status) ? 'text-red-600' : 'text-cinematic-dark'}`}>
+          {eyebrow}
+        </p>
+        <h1 className={`font-black tracking-tighter leading-[0.9] ${isProblem(status) ? 'text-5xl sm:text-7xl' : 'text-[clamp(3.5rem,17vw,8.5rem)]'}`}>
+          {title}
+        </h1>
+        <p className="mt-8 max-w-xl text-lg text-zinc-500 leading-relaxed">{message}</p>
 
-          <h2 className="mt-6 text-2xl font-bold text-gray-900">
-            {status === 'refund' ? 'Order Not Placed' : 'Payment Failed'}
-          </h2>
-          <p className="mt-2 text-gray-600">
-            {status === 'refund'
-              ? refundMessage || 'We could not complete your order. Your payment will be refunded in full.'
-              : "We couldn't verify your payment. Please try again or contact support."}
-          </p>
+        {status === 'verifying' && (
+          <div className="mt-12 h-0.5 bg-zinc-200 overflow-hidden">
+            <Motion.div
+              className="h-full w-1/3 bg-zinc-900"
+              animate={{ x: ['-100%', '300%'] }}
+              transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}
+            />
+          </div>
+        )}
 
-          <div className="mt-6 space-y-3">
+        {status === 'success' && (
+          <>
+            {orderData?.orders?.length > 0 && (
+              <dl className="mt-12 border-t-2 border-zinc-900">
+                {orderData.orders.map((order) => (
+                  <div key={order.orderNumber} className="flex flex-wrap items-center justify-between gap-2 py-5 border-b border-zinc-200">
+                    <dt className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Order number</dt>
+                    <dd className="font-mono font-bold break-all">{order.orderNumber}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            <div className="mt-12">
+              <button onClick={() => navigate(orderPath)} className={primary}>
+                {trackingToken ? 'Track order' : 'View orders'}
+              </button>
+              <p className="mt-4 text-xs font-medium text-zinc-400">Taking you there now.</p>
+            </div>
+          </>
+        )}
+
+        {isProblem(status) && (
+          <div className="mt-12 flex flex-col sm:flex-row gap-4">
+            {status === 'failed' && searchParams.get('reference') && (
+              <button onClick={() => window.location.reload()} className={primary}>Check again</button>
+            )}
             <button
-              onClick={() => navigate(shopSlug ? shopPath(shopSlug, '/cart') : '/')}
-              className="w-full px-6 py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition-colors"
+              onClick={() => navigate(shopSlug ? shopPath(shopSlug, '/cart') : '/orders')}
+              className={status === 'failed' ? secondary : primary}
             >
-              Return to Cart
-            </button>
-            <button
-              onClick={() => navigate(ordersPath)}
-              className="w-full px-6 py-3 bg-white border border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 transition-colors"
-            >
-              View Orders
+              {shopSlug ? 'Return to cart' : 'Find my order'}
             </button>
           </div>
-        </div>
-      </div>
-    </div>
+        )}
+      </Motion.div>
+    </main>
   );
 }

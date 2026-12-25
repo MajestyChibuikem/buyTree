@@ -8,8 +8,8 @@ export default function ProtectedRoute({ children, requiredRole, requiresStore =
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-lg text-gray-600">Loading...</div>
+      <div className="min-h-screen flex items-center justify-center bg-[#fafafa]" role="status" aria-label="Loading">
+        <div className="w-10 h-10 border-4 border-cinematic-dark border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }

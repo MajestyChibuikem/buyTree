@@ -1,206 +1,153 @@
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { motion as Motion, useScroll, useTransform } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
-import { useEffect } from 'react';
+import useSmoothScroll from '../hooks/useSmoothScroll';
+import { STORE_SETUP_PATH } from '../utils/portalHome';
+
+const HERO_IMAGE = 'https://images.unsplash.com/photo-1556740738-b6a63e27c4df?w=1920&q=80';
+const CLOSING_IMAGE = 'https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?w=1920&q=80';
+
+const STEPS = [
+  { title: 'Name it.', text: 'Pick your store name and what you sell. Your store gets its own link.' },
+  { title: 'Fill it.', text: 'Upload photos, set prices, add details. Simple as posting on Instagram.' },
+  { title: 'Share it.', text: 'Drop your link on WhatsApp, Instagram or anywhere your customers are.' },
+];
+
+/** Fades its content in as it scrolls into view. */
+function Reveal({ children, className }) {
+  return (
+    <Motion.div
+      initial={{ opacity: 0, y: 40 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.3 }}
+      transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+      className={className}
+    >
+      {children}
+    </Motion.div>
+  );
+}
 
 export default function Landing() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const heroRef = useRef(null);
+  useSmoothScroll(1.4);
+
+  const { scrollYProgress } = useScroll({ target: heroRef, offset: ['start start', 'end start'] });
+  const imageY = useTransform(scrollYProgress, [0, 1], ['0%', '12%']);
+  const titleY = useTransform(scrollYProgress, [0, 1], ['0%', '-25%']);
 
   useEffect(() => {
     // This page is for new sellers; buyers' accounts belong to the stores they shop at.
     if (user?.seller) navigate('/seller/dashboard');
   }, [user, navigate]);
 
+  const start = user ? STORE_SETUP_PATH : '/signup';
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-green-50 to-white">
-      {/* Navigation */}
-      <nav className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16 items-center">
-            <h1 className="text-2xl font-bold text-green-600">BuyTree</h1>
-            <div className="flex gap-1 sm:gap-3">
-              {!user && (
-                <>
-                  <button
-                    onClick={() => navigate('/login')}
-                    className="px-2 sm:px-4 py-2 whitespace-nowrap text-sm sm:text-base text-gray-700 hover:text-gray-900 font-medium"
-                  >
-                    Seller Login
-                  </button>
-                  <button
-                    onClick={() => navigate('/signup')}
-                    className="px-3 sm:px-6 py-2 whitespace-nowrap text-sm sm:text-base bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium transition-colors"
-                  >
-                    Start Selling
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      </nav>
-
-      {/* Hero Section */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
-        <div className="text-center">
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-gray-900 mb-6">
-            Your Online Store,
-            <span className="text-green-600"> Ready in 5 Minutes</span>
-          </h1>
-          <p className="text-xl sm:text-2xl text-gray-600 mb-8 max-w-3xl mx-auto">
-            Sell to your campus community with a professional storefront. No coding, no hassle, no monthly fees.
-          </p>
-
+    <div className="bg-black text-white font-cinematic">
+      <header className="absolute top-0 inset-x-0 z-50">
+        <div className="max-w-7xl mx-auto px-6 lg:px-12 py-6 flex items-center justify-between gap-4">
+          <Link to="/" className="font-black tracking-widest text-sm text-cinematic-light">BUYTREE</Link>
           {!user && (
-            <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
-              <button
-                onClick={() => navigate('/signup')}
-                className="px-8 py-4 bg-green-600 text-white text-lg font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-lg hover:shadow-xl"
-              >
-                Create Your Store - Free
-              </button>
-              <button
-                onClick={() => navigate('/login')}
-                className="px-8 py-4 border-2 border-green-600 text-green-600 text-lg font-semibold rounded-lg hover:bg-green-50 transition-colors"
-              >
-                I Already Have a Store
-              </button>
-            </div>
-          )}
-
-          {user && !user.seller && (
-            <div className="bg-green-50 border-2 border-green-200 rounded-lg p-6 max-w-2xl mx-auto">
-              <p className="text-gray-700 mb-4">
-                Ready to start selling on campus?
-              </p>
-              <button
-                onClick={() => navigate('/become-seller')}
-                className="px-8 py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors"
-              >
-                Create Your Store
-              </button>
-            </div>
+            <Link to="/login" className="py-2 text-xs font-bold uppercase tracking-widest text-white/70 hover:text-white transition-colors">
+              Seller login
+            </Link>
           )}
         </div>
+      </header>
 
-        {/* Features Grid */}
-        <div className="mt-24 grid md:grid-cols-3 gap-8">
-          {/* Feature 1 */}
-          <div className="bg-white rounded-xl shadow-lg p-8 text-center hover:shadow-xl transition-shadow">
-            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <svg className="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-              </svg>
-            </div>
-            <h3 className="text-xl font-bold text-gray-900 mb-2">Instant Setup</h3>
-            <p className="text-gray-600">
-              Get your personalized store link in minutes. Share it on WhatsApp, Instagram, or anywhere your customers are.
-            </p>
+      {/* Full-bleed opening */}
+      <section ref={heroRef} className="relative min-h-[100svh] overflow-hidden flex items-end">
+        <Motion.div className="absolute inset-0" style={{ y: imageY, willChange: 'transform' }} aria-hidden="true">
+          <img src={HERO_IMAGE} alt="" className="h-full w-full object-cover brightness-[0.35]" style={{ transform: 'translate3d(0,0,0)' }} />
+        </Motion.div>
+        <Motion.div className="relative z-10 w-full max-w-7xl mx-auto px-6 lg:px-12 pt-32 pb-16 sm:pb-24" style={{ y: titleY, willChange: 'transform' }}>
+          <h1 className="text-[clamp(3.5rem,13vw,8.5rem)] font-extrabold tracking-tight leading-[0.92]">
+            Your store.<br />
+            <span className="text-cinematic-light">Your name on it.</span>
+          </h1>
+          <p className="mt-8 max-w-xl text-xl sm:text-2xl font-light leading-relaxed text-white/60">
+            Open an online store in minutes. No code, no monthly fees.
+          </p>
+          <div className="mt-10 flex flex-col sm:flex-row gap-4">
+            <Link to={start} className="rounded-full bg-cinematic-light px-10 py-4 text-center text-lg font-semibold text-black hover:opacity-90 transition-opacity">
+              Create your store
+            </Link>
+            <Link to="/demo" className="rounded-full border border-white/30 px-10 py-4 text-center text-lg font-semibold hover:bg-white/10 transition-colors">
+              Try the demo
+            </Link>
           </div>
+        </Motion.div>
+      </section>
 
-          {/* Feature 2 */}
-          <div className="bg-white rounded-xl shadow-lg p-8 text-center hover:shadow-xl transition-shadow">
-            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <svg className="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            <h3 className="text-xl font-bold text-gray-900 mb-2">Get Paid Automatically</h3>
-            <p className="text-gray-600">
-              Secure payments via Paystack. Your share goes straight to your bank account, normally the next working day.
-            </p>
-          </div>
-
-          {/* Feature 3 */}
-          <div className="bg-white rounded-xl shadow-lg p-8 text-center hover:shadow-xl transition-shadow">
-            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <svg className="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-              </svg>
-            </div>
-            <h3 className="text-xl font-bold text-gray-900 mb-2">Track Everything</h3>
-            <p className="text-gray-600">
-              Dashboard with sales analytics, order management, and inventory tracking. Run your business like a pro.
-            </p>
-          </div>
-        </div>
-
-        {/* How It Works */}
-        <div className="mt-24">
-          <h2 className="text-3xl sm:text-4xl font-bold text-center text-gray-900 mb-12">
-            How It Works
-          </h2>
-          <div className="grid md:grid-cols-3 gap-8">
-            <div className="text-center">
-              <div className="w-12 h-12 bg-green-600 text-white rounded-full flex items-center justify-center mx-auto mb-4 text-xl font-bold">
-                1
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Sign Up</h3>
-              <p className="text-gray-600">Create your account and set up your store name in under 2 minutes</p>
-            </div>
-            <div className="text-center">
-              <div className="w-12 h-12 bg-green-600 text-white rounded-full flex items-center justify-center mx-auto mb-4 text-xl font-bold">
-                2
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Add Products</h3>
-              <p className="text-gray-600">Upload photos, set prices, and add product details. Simple as posting on Instagram</p>
-            </div>
-            <div className="text-center">
-              <div className="w-12 h-12 bg-green-600 text-white rounded-full flex items-center justify-center mx-auto mb-4 text-xl font-bold">
-                3
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Share & Sell</h3>
-              <p className="text-gray-600">Share your unique store link and start receiving orders immediately</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Social Proof / Stats */}
-        <div className="mt-24 bg-white rounded-2xl shadow-xl p-8 sm:p-12">
-          <div className="grid sm:grid-cols-3 gap-8 text-center">
-            <div>
-              <div className="text-4xl font-bold text-green-600 mb-2">100%</div>
-              <div className="text-gray-600">Free to Start</div>
-            </div>
-            <div>
-              <div className="text-4xl font-bold text-green-600 mb-2">2min</div>
-              <div className="text-gray-600">Setup Time</div>
-            </div>
-            <div>
-              <div className="text-4xl font-bold text-green-600 mb-2">24/7</div>
-              <div className="text-gray-600">Your Store is Open</div>
-            </div>
-          </div>
-        </div>
-
-        {/* Final CTA */}
-        {!user && (
-          <div className="mt-24 text-center bg-gradient-to-r from-green-600 to-green-700 rounded-2xl shadow-2xl p-12 text-white">
-            <h2 className="text-3xl sm:text-4xl font-bold mb-4">
-              Ready to Start Selling?
+      {/* How sellers are paid */}
+      <section className="bg-[#e4e4e7] text-zinc-900">
+        <div className="max-w-7xl mx-auto px-6 lg:px-12 py-24 sm:py-40">
+          <Reveal>
+            <h2 className="text-[clamp(3rem,10vw,7.5rem)] font-extrabold tracking-tight leading-[0.95] text-[#056363]">
+              Sell today.<br />Paid automatically.
             </h2>
-            <p className="text-xl mb-8 text-green-100">
-              Join campus sellers already making money with BuyTree
-            </p>
-            <button
-              onClick={() => navigate(user ? '/become-seller' : '/signup')}
-              className="px-10 py-4 bg-white text-green-600 text-lg font-bold rounded-lg hover:bg-gray-100 transition-colors shadow-lg"
-            >
-              Create Your Free Store Now
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Footer */}
-      <footer className="bg-gray-900 text-white mt-24">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="text-center">
-            <p className="text-gray-400">
-              &copy; 2025 BuyTree. Your campus marketplace platform.
-            </p>
+          </Reveal>
+          <div className="mt-16 sm:mt-24 grid lg:grid-cols-2 gap-12 lg:gap-24 lg:items-end">
+            <Reveal>
+              <p className="text-xl sm:text-2xl font-light leading-relaxed text-zinc-600">
+                Customers pay through Paystack. Your share of every order goes straight to your bank account,
+                normally the next working day. There's nothing to request and nothing to chase.
+              </p>
+            </Reveal>
+            <Reveal>
+              <dl className="border-t-2 border-zinc-900">
+                <div className="flex justify-between items-baseline gap-4 py-5 border-b border-zinc-400/50">
+                  <dt className="text-zinc-600">Customer buys a jacket</dt>
+                  <dd className="text-xl font-bold">₦28,000</dd>
+                </div>
+                <div className="flex justify-between items-baseline gap-4 py-5 border-b border-zinc-400/50">
+                  <dt className="text-zinc-600">BuyTree's 5%, card charges included</dt>
+                  <dd className="text-xl font-bold">₦1,400</dd>
+                </div>
+                <div className="flex flex-wrap justify-between items-baseline gap-x-4 pt-6">
+                  <dt className="font-bold">Sent to your bank</dt>
+                  <dd className="text-5xl sm:text-6xl font-extrabold tracking-tight text-[#056363]">₦26,600</dd>
+                </div>
+              </dl>
+            </Reveal>
           </div>
         </div>
+      </section>
+
+      {/* Getting started */}
+      <section className="bg-black">
+        <div className="max-w-7xl mx-auto px-6 lg:px-12 py-24 sm:py-40">
+          <ol>
+            {STEPS.map((step) => (
+              <li key={step.title} className="border-t border-white/15 py-10 sm:py-14 last:pb-0">
+                <Reveal className="grid lg:grid-cols-2 gap-4 lg:gap-24 lg:items-end">
+                  <h3 className="text-[clamp(3rem,9vw,6.5rem)] font-extrabold tracking-tight leading-[0.95] text-cinematic-light">{step.title}</h3>
+                  <p className="text-xl sm:text-2xl font-light leading-relaxed text-white/50">{step.text}</p>
+                </Reveal>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* Closing call */}
+      <section className="relative min-h-[90svh] overflow-hidden flex items-center justify-center">
+        <img src={CLOSING_IMAGE} alt="" className="absolute inset-0 h-full w-full object-cover brightness-[0.2]" />
+        <Reveal className="relative z-10 px-6 py-24 text-center">
+          <h2 className="text-[clamp(4rem,14vw,8.5rem)] font-extrabold tracking-tight leading-none text-cinematic-light">Your turn.</h2>
+          <p className="mt-6 text-xl font-light text-white/60">Free to start. You only pay when you sell.</p>
+          <Link to={start} className="mt-12 inline-block rounded-full bg-cinematic-light px-10 py-4 text-lg font-semibold text-black hover:opacity-90 transition-opacity">
+            Create your store
+          </Link>
+        </Reveal>
+      </section>
+
+      <footer className="border-t border-white/10 px-6 py-8 text-center text-sm text-white/40">
+        &copy; {new Date().getFullYear()} BuyTree. All rights reserved.
       </footer>
     </div>
   );
