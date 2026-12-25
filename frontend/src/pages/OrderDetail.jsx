@@ -320,10 +320,6 @@ export default function OrderDetail() {
                   <span>Subtotal</span>
                   <span className="text-zinc-900">{formatPrice(order.total_amount)}</span>
                 </div>
-                <div className="flex justify-between text-xs font-bold uppercase tracking-widest text-zinc-500">
-                  <span>Platform Fee (5%)</span>
-                  <span className="text-zinc-900">{formatPrice(parseFloat(order.platform_fee) || 0)}</span>
-                </div>
               </div>
 
               <div className="border-t-2 border-zinc-900 pt-6 mb-8">

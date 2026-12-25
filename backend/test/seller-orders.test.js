@@ -178,6 +178,18 @@ describe('order status changes', () => {
     assert.equal(res.status, 404);
   });
 
+  test("buyers are never sent BuyTree's fee or the seller's share", async () => {
+    const tracked = await t.request('GET', `/api/orders/track/${guestOrder.trackingToken}`);
+    const own = await t.request('GET', `/api/orders/${memberOrder.orderId}`, { token: t.tokenFor(member.id) });
+    for (const [res, order] of [[tracked, tracked.body.data.order], [own, own.body.data]]) {
+      assert.equal(res.status, 200);
+      assert.equal(Number(order.total_amount), 5000);
+      for (const key of ['platform_fee', 'seller_amount', 'payout_status', 'payout_date']) {
+        assert.ok(!(key in order), `${key} was sent to a buyer`);
+      }
+    }
+  });
+
   test('guest confirms delivery once, even with a double click', async () => {
     const path = `/api/orders/track/${guestOrder.trackingToken}/confirm-delivery`;
     const [a, b] = await Promise.all([
