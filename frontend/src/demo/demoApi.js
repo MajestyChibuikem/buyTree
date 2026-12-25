@@ -210,21 +210,20 @@ function viewAnalytics(state, period) {
 function dashboardSummary(state) {
   const orders = state.orders.filter((o) => o.payment_status === 'paid');
   const countStatus = (status) => orders.filter((o) => o.status === status).length;
-  const delivered = orders.filter((o) => o.status === 'delivered');
   return {
     seller_id: state.shop.id,
     pending_orders: countStatus('pending'),
     processing_orders: countStatus('processing'),
     ready_for_pickup_orders: countStatus('ready_for_pickup'),
     in_transit_orders: countStatus('in_transit'),
-    delivered_orders: delivered.length,
+    delivered_orders: countStatus('delivered'),
     cancelled_orders: countStatus('cancelled'),
     orders_last_24h: orders.filter((o) => daysAgo(o.created_at) <= 1).length,
     orders_last_7days: orders.filter((o) => daysAgo(o.created_at) <= 7).length,
     revenue_last_30days: sum(orders.filter((o) => daysAgo(o.created_at) <= 30), (o) => o.seller_amount),
-    // No money moves in the demo, so nothing has been paid out.
+    // Paystack pays sellers directly, so BuyTree never owes them a payout
     total_payouts_completed: 0,
-    pending_payouts: sum(delivered, (o) => o.seller_amount),
+    pending_payouts: 0,
   };
 }
 

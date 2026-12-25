@@ -25,7 +25,7 @@ async function createSeller(db, overrides = {}) {
     `INSERT INTO sellers (user_id, shop_name, shop_slug, bank_code, account_number, account_name,
                           paystack_subaccount_code, is_verified)
      VALUES ($1, $2, $3, '058', '0123456789', 'Test Account', $4, true) RETURNING *`,
-    [user.id, name, name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), `ACCT_test_${uid()}`]
+    [user.id, name, name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), `ACCT_fake_${uid()}`]
   );
   return { ...rows[0], user };
 }

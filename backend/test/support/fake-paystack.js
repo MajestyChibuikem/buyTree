@@ -29,6 +29,8 @@ async function startFakePaystack() {
           email: data.email,
           status: 'abandoned',
           id: nextId++,
+          subaccount: data.subaccount ? { subaccount_code: data.subaccount } : {},
+          request: data,
         });
         return send(200, {
           status: true,
@@ -45,12 +47,12 @@ async function startFakePaystack() {
         calls.verify++;
         const tx = transactions.get(decodeURIComponent(verify[1]));
         if (!tx) return send(400, { status: false, message: 'Transaction reference not found' });
-        return send(200, { status: true, data: { ...tx, paid_at: new Date().toISOString() } });
+        return send(200, { status: true, data: { ...tx, request: undefined, paid_at: new Date().toISOString() } });
       }
 
       const url = new URL(req.url, 'http://paystack.test');
       if (req.method === 'GET' && url.pathname === '/bank') {
-        return send(200, { status: true, data: [{ name: 'Test Bank', code: '999' }] });
+        return send(200, { status: true, data: [{ name: 'Test Bank', code: '001' }, { name: 'Market Bank', code: '999' }] });
       }
       if (req.method === 'GET' && url.pathname === '/bank/resolve') {
         if (url.searchParams.get('account_number') === '0000000000') {

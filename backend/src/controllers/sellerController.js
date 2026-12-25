@@ -1,5 +1,6 @@
 const db = require('../config/database');
 const axios = require('axios');
+const { PLATFORM_FEE_PERCENT } = require('../services/paymentService');
 
 // Paystack API configuration
 const PAYSTACK_SECRET_KEY = process.env.PAYSTACK_SECRET_KEY;
@@ -16,6 +17,9 @@ const slugify = (name) => name
   .toLowerCase()
   .replace(/[^a-z0-9]+/g, '-')
   .replace(/^-+|-+$/g, '');
+
+// Paystack's made-up bank for testing. A store on it could never be paid.
+const TEST_BANK_CODE = '001';
 
 const sendNameTaken = (res) => res.status(409).json({
   success: false,
@@ -42,6 +46,20 @@ const registerSeller = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'Please select 1-3 categories',
+      });
+    }
+
+    if (String(bankCode) === TEST_BANK_CODE) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please choose the bank you want to be paid into.',
+      });
+    }
+
+    if (!/^\d{10}$/.test(String(accountNumber))) {
+      return res.status(400).json({
+        success: false,
+        message: 'Account number must be 10 digits',
       });
     }
 
@@ -76,61 +94,46 @@ const registerSeller = async (req, res) => {
     // Step 1: Verify bank account with Paystack
     let accountName;
 
-    // Skip verification for test bank code 001 (Paystack test mode)
-    if (bankCode === '001') {
-      accountName = 'Test Account';
-      console.log('Using Paystack test bank code - skipping verification');
-    } else {
-      try {
-        const verifyResponse = await paystackAxios.get(
-          `/bank/resolve?account_number=${accountNumber}&bank_code=${bankCode}`
-        );
-        accountName = verifyResponse.data.data.account_name;
-      } catch (error) {
-        console.error('Paystack verification error:', error.response?.data || error.message);
+    try {
+      const verifyResponse = await paystackAxios.get('/bank/resolve', {
+        params: { account_number: accountNumber, bank_code: bankCode },
+      });
+      accountName = verifyResponse.data.data.account_name;
+    } catch (error) {
+      console.error('Paystack verification error:', error.response?.data || error.message);
 
-        // If daily limit exceeded, suggest using test bank code
-        if (error.response?.data?.message?.includes('daily limit')) {
-          return res.status(400).json({
-            success: false,
-            message: 'Daily verification limit reached. Please use bank code "001" for testing, or try again tomorrow.',
-            error: error.response?.data?.message,
-          });
-        }
-
-        return res.status(400).json({
+      if (error.response?.data?.message?.includes('daily limit')) {
+        return res.status(503).json({
           success: false,
-          message: 'Could not verify bank account. Please check your account number and bank.',
-          error: error.response?.data?.message || 'Bank verification failed',
+          message: "We can't check any more bank accounts today. Please try again tomorrow.",
         });
       }
+
+      return res.status(400).json({
+        success: false,
+        message: 'Could not verify bank account. Please check your account number and bank.',
+        error: error.response?.data?.message || 'Bank verification failed',
+      });
     }
 
-    // Step 2: Create Paystack subaccount (95% to seller, 5% to platform)
+    // Step 2: Create the Paystack subaccount that receives the seller's share of each payment
     let subaccountCode;
-
-    // Skip subaccount creation for test bank code 001
-    if (bankCode === '001') {
-      subaccountCode = 'ACCT_test_' + Date.now(); // Generate fake subaccount code for testing
-      console.log('Using test bank - skipping Paystack subaccount creation');
-    } else {
-      try {
-        const subaccountResponse = await paystackAxios.post('/subaccount', {
-          business_name: shopName,
-          settlement_bank: bankCode,
-          account_number: accountNumber,
-          percentage_charge: 5, // Platform takes 5%
-          description: `BuyTree seller: ${shopName}`,
-        });
-        subaccountCode = subaccountResponse.data.data.subaccount_code;
-      } catch (error) {
-        console.error('Paystack subaccount error:', error.response?.data || error.message);
-        return res.status(500).json({
-          success: false,
-          message: 'Failed to create payment account. Please try again.',
-          error: error.response?.data?.message || 'Subaccount creation failed',
-        });
-      }
+    try {
+      const subaccountResponse = await paystackAxios.post('/subaccount', {
+        business_name: shopName,
+        settlement_bank: bankCode,
+        account_number: accountNumber,
+        percentage_charge: PLATFORM_FEE_PERCENT, // BuyTree's share
+        description: `BuyTree seller: ${shopName}`,
+      });
+      subaccountCode = subaccountResponse.data.data.subaccount_code;
+    } catch (error) {
+      console.error('Paystack subaccount error:', error.response?.data || error.message);
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to create payment account. Please try again.',
+        error: error.response?.data?.message || 'Subaccount creation failed',
+      });
     }
 
     // Step 3: Make the shop's address unique, with a number at the end if needed
@@ -263,18 +266,7 @@ const getBanks = async (req, res) => {
   try {
     const response = await paystackAxios.get('/bank?country=nigeria');
 
-    // Add test bank to the beginning of the list for development
-    const banks = [
-      {
-        id: 0,
-        name: '🧪 TEST BANK (Use for Development)',
-        code: '001',
-        longcode: '001',
-        type: 'test',
-        active: true,
-      },
-      ...response.data.data,
-    ];
+    const banks = response.data.data.filter((bank) => bank.code !== TEST_BANK_CODE);
 
     res.json({
       success: true,

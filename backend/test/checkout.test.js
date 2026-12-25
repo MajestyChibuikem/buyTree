@@ -42,7 +42,12 @@ describe('guest checkout, end to end', () => {
     assert.match(authorization_url, /paystack/);
 
     // Paystack was asked for the server-computed amount, in whole kobo.
-    assert.equal(t.paystack.transactions.get(reference).amount, 500000);
+    const { amount, request } = t.paystack.transactions.get(reference);
+    assert.equal(amount, 500000);
+    // The seller's share goes to their own account; BuyTree keeps 5% and pays Paystack's fee.
+    assert.equal(request.subaccount, seller.paystack_subaccount_code);
+    assert.equal(request.transaction_charge, 25000);
+    assert.equal(request.bearer, 'account');
 
     // Before the buyer pays, verification creates nothing.
     const early = await verify(reference);
@@ -64,6 +69,7 @@ describe('guest checkout, end to end', () => {
     assert.equal(order.total_amount, '5000.00');
     assert.equal(order.platform_fee, '250.00');
     assert.equal(order.seller_amount, '4750.00');
+    assert.equal(order.payout_status, 'automatic');
     assert.equal(await stockOf(shirt), 3);
 
     const items = (await t.db.query('SELECT * FROM order_items WHERE order_id = $1', [order.id])).rows;
@@ -205,6 +211,32 @@ describe('payments that cannot be fulfilled are recorded for refund, not lost', 
     assert.equal(res.status, 409);
     assert.equal((await intentFor(body.data.reference)).status, 'needs_refund');
     assert.equal((await ordersFor(body.data.reference)).length, 0);
+  });
+});
+
+describe('paying the seller', () => {
+  test('a shop with no real payout account cannot take payments', async () => {
+    const seller = await createSeller(t.db);
+    const cap = await createProduct(t.db, seller.id, { price: 5000, quantity_available: 5 });
+    for (const code of [null, 'ACCT_test_1700000000000']) {
+      await t.db.query('UPDATE sellers SET paystack_subaccount_code = $1 WHERE id = $2', [code, seller.id]);
+      const before = t.paystack.calls.initialize;
+      const res = await checkout(seller, [[cap, 1]]);
+      assert.equal(res.status, 409);
+      assert.match(res.body.message, /can't take payments/);
+      assert.equal(t.paystack.calls.initialize, before);
+    }
+  });
+
+  test('a payment Paystack did not split is kept as owed to the seller', async () => {
+    const seller = await createSeller(t.db);
+    const cap = await createProduct(t.db, seller.id, { price: 5000, quantity_available: 5 });
+    const { reference } = (await checkout(seller, [[cap, 1]])).body.data;
+    t.paystack.markPaid(reference, { subaccount: {} });
+    assert.equal((await verify(reference)).status, 200);
+    const [order] = await ordersFor(reference);
+    assert.equal(order.payment_status, 'paid');
+    assert.equal(order.payout_status, 'pending');
   });
 });
 

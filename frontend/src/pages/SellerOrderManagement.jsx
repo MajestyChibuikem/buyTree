@@ -204,7 +204,7 @@ const SellerOrderManagement = () => {
                   <p className="text-3xl font-bold text-gray-900 mt-2">
                     {formatCurrency(summary.revenue_last_30days || 0)}
                   </p>
-                  <p className="text-xs text-gray-500 mt-1">From delivered orders</p>
+                  <p className="text-xs text-gray-500 mt-1">Your share of paid orders</p>
                 </div>
                 <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
                   <svg className="w-6 h-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -214,15 +214,15 @@ const SellerOrderManagement = () => {
               </div>
             </div>
 
-            {/* Pending Payouts */}
+            {/* Payouts: Paystack pays the seller's share of each payment directly */}
             <div className="bg-white rounded-lg shadow-sm p-6 border-l-4 border-blue-500">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-gray-600">Pending Payouts</p>
-                  <p className="text-3xl font-bold text-gray-900 mt-2">
-                    {formatCurrency(summary.pending_payouts || 0)}
+                  <p className="text-sm font-medium text-gray-600">Payouts</p>
+                  <p className="text-xl font-bold text-gray-900 mt-2">Automatic</p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Paystack pays your bank, normally the next working day
                   </p>
-                  <p className="text-xs text-gray-500 mt-1">Awaiting settlement</p>
                 </div>
                 <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
                   <svg className="w-6 h-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">

@@ -24,9 +24,9 @@ Not ready, and the gap is not polish. **The path money takes through the system 
 | 1.10 | Amounts in kobo are computed with decimals | `amount: totalAmount * 100` | e.g. `4999.99 * 100 = 499998.99999999994`, which Paystack rejects. Money should be stored and computed in whole kobo. |
 | 1.11 | Payment references can collide | `` `BT-${Date.now()}-guest` `` | Two guests checking out in the same millisecond get the same reference. |
 
-**A decision is needed before 1.6 can be built: how money flows.**
-- **Split at payment** (Paystack subaccounts): the seller is paid on Paystack's own schedule. It's simple, but BuyTree can't hold money for a 48-hour dispute window, so buyer protection means chasing sellers for refunds.
-- **Hold then pay out** (BuyTree keeps the balance and sends it with the Paystack Transfers API after delivery and the dispute window): this matches the promise in the README, but BuyTree is then holding customers' money. Check what Paystack's terms and Nigerian regulations (CBN) say about that before building it.
+**Decided (December 2026): split at payment.** Paystack sends the seller 95% of each payment, normally the next working day, and BuyTree keeps 5% and pays Paystack's fee from it. Fixes 1.6; see "Automatic payouts" in section 8.
+
+The cost is that BuyTree can't hold money while a delivery or dispute is open. If a seller has been paid and an order goes wrong, BuyTree is responsible for the refund and has to recover it from the seller. The alternative, holding the money and paying out after delivery with Paystack Transfers, needs a registered business, Paystack's approval for manual payouts, and advice on Central Bank rules.
 
 ## 2. Sellers can't run a business yet
 
@@ -91,7 +91,7 @@ Checked by reading every page and opening each one in a browser at desktop width
 - **Shop branding settings.** The core promise is "your logo, your colors", yet there's no settings page and no API to update a shop. `shop_logo_url` exists in the schema but nothing ever writes to it; there's no color column; and `Shop.jsx` reads a `shop_cover_url` that no migration creates.
 - **Terms and Privacy pages.** Checkout tells buyers "you agree to our terms and conditions" and links nowhere.
 - **Admin disputes and bypass-flag pages.** The backend endpoints exist; there's no screen for them.
-- **A seller payouts page**, once payouts exist.
+- **A seller payouts page** listing what Paystack has paid out.
 - **A real 404 page.** Unknown URLs quietly redirect to the home page.
 - Dead buttons on the home page: "Get Template" (left over from the template it was built from), and Features, Privacy and Terms in the footer.
 
@@ -152,6 +152,20 @@ Fixed afterwards (branch `fix/tracking-popups-headings`):
 - **Popups and menus close with Escape:** the order popup, the product form, the delivery and share popups, the admin action popup, the phone menu and the demo menu. They don't close while a save is in progress.
 - **Big figures fit small phones.** An amount like ₦12,450,000 used to break across two lines in the middle of the number, and "Products" was close to splitting. The large figures and headings now scale with the screen width below 640px. The tracking steps no longer run together on phones.
 
+**Automatic payouts** (branch `feat/automatic-seller-payouts`), fixing 1.6 and 2.4:
+
+- **Paystack splits every payment** with the account the seller signed up with. An order's `payout_status` is `automatic` when Paystack confirms the split, and `pending` when it didn't and BuyTree owes the seller.
+- **The test bank is gone.** It isn't listed, code `001` is refused, and a store made with it can't take payments.
+- **Sellers are told the truth about payouts.** Pages promised instant money, or money held until after delivery. "Pending Payouts" always showed ₦0.
+
+Still to do before real money:
+
+- Try a refund on a split payment in Paystack's test mode. Its docs don't say whether any of it comes back from the seller.
+- Get sellers to agree, in the terms, to return money for orders they don't deliver.
+- A way for sellers to change their bank account. Stores without a working one can't sell.
+- Stores created with a test key have test payout accounts, which won't exist under the live key.
+- On small orders paid with international cards, Paystack's fee (3.9% + ₦100) is more than BuyTree's 5%.
+
 Fixed afterwards (branch `feat/mobile-product-page`):
 
 - **Buyers can check out without an account.** This audit missed it: the server and the checkout page accepted guests, but "Buy now" and every cart button sent them to the login page, and a guest's cart didn't record which seller each item came from.
@@ -170,10 +184,10 @@ Fixed afterwards (branch `feat/mobile-product-page`):
 Set up a test harness. Use real transactions (`pool.connect()` with one client per transaction). Fix `verifyPayment`. Add a webhook and make order creation idempotent, so the webhook and the browser callback both create exactly one order. Re-check stock when the order is created, inside a transaction (`SELECT … FOR UPDATE`). Compute money in kobo. Make guest orders visible to sellers. Make migrations build a fresh database.
 
 **Phase 1: Money model**
-Decide between splitting at payment and holding then paying out. Then build payouts, refunds, the 48-hour window, payout holds during disputes, and the admin dispute screen. Only the buyer or the window running out may mark an order delivered.
+~~Decide between splitting at payment and holding then paying out. Then build payouts~~ (done: split at payment). Build refunds, the 48-hour window and the admin dispute screen. Only the buyer or the window running out may mark an order delivered.
 
 **Phase 2: Trust and security**
-~~Replace tracking tokens with random, unguessable ones and stop returning other orders through them~~ (done for new links). Enforce seller approval everywhere. Remove the test-bank shortcuts. ~~Turn rate limiting on~~ (done). Stop leaking errors to clients.
+~~Replace tracking tokens with random, unguessable ones and stop returning other orders through them~~ (done for new links). Enforce seller approval everywhere. ~~Remove the test-bank shortcuts~~ (done). ~~Turn rate limiting on~~ (done). Stop leaking errors to clients.
 
 **Phase 3: Seller and buyer experience**
 A mobile layout for the seller dashboard (first pass done in section 8). A shop branding settings page and API. Move the 8 remaining pages and 4 components to the cinematic design (payment result page first). Terms and Privacy pages, an admin disputes page, a 404 page, an error boundary. Delivery model, WhatsApp notifications, onboarding.

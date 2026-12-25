@@ -69,7 +69,6 @@ Key platform rules:
 - Minimum order: ₦4,000
 - Platform fee: 5% on every transaction
 - Delivery statuses in order: Paid → Ready for Pickup → In Transit → Delivered
-- Sellers are paid out 24 hours after delivery confirmation
 - Buyers have a 48-hour window to file a dispute after delivery
 - For unresolvable issues, direct buyers to open a dispute from their order detail page
 ${orderContext}

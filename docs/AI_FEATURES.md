@@ -118,7 +118,6 @@ The system prompt tells Claude:
 - Currency is Naira (₦)
 - Minimum order is ₦4,000
 - Delivery statuses: Paid → Ready for Pickup → In Transit → Delivered
-- Payout to sellers happens T+1 after delivery confirmation
 - For unresolvable issues, direct buyer to file a dispute via their order detail page
 
 ---
