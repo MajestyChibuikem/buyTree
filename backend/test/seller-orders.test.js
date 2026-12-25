@@ -181,7 +181,7 @@ describe('order status changes', () => {
 
     const { rows } = await t.db.query('SELECT status, payout_status FROM orders WHERE id = $1', [guestOrder.orderId]);
     assert.equal(rows[0].status, 'delivered');
-    assert.equal(rows[0].payout_status, 'scheduled');
+    assert.equal(rows[0].payout_status, 'automatic'); // paid by Paystack, whatever the delivery status
 
     const history = await t.db.query(
       `SELECT COUNT(*)::int AS n FROM order_status_history

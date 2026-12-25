@@ -3,6 +3,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('crypto');
 const { startTestApp } = require('./support/app');
+const { createProduct, guestDelivery } = require('./support/fixtures');
 
 let t;
 const password = 'market-day-42';
@@ -73,4 +74,34 @@ test('a store name that is taken or has no web address is refused before Paystac
   assert.equal(t.paystack.calls.subaccount, before);
 
   assert.equal((await t.request('POST', '/api/sellers/register', { token, body: store() })).status, 201);
+});
+
+test('the test bank is not offered, and is refused if sent anyway', async () => {
+  const banks = (await t.request('GET', '/api/sellers/banks')).body.data.banks;
+  assert.ok(banks.length > 0);
+  assert.ok(!banks.some((bank) => bank.code === '001' || /test bank \(use/i.test(bank.name)));
+
+  const { token } = await signUp();
+  const before = t.paystack.calls.subaccount;
+  for (const bad of [{ bankCode: '001' }, { accountNumber: '12345' }, { accountNumber: '0123456789&bank_code=001' }]) {
+    const res = await t.request('POST', '/api/sellers/register', { token, body: store(bad) });
+    assert.equal(res.status, 400, JSON.stringify(bad));
+  }
+  assert.equal(t.paystack.calls.subaccount, before);
+  assert.equal((await me(token)).seller, null);
+});
+
+test('a new store sells, and its payment is split with the account it signed up with', async () => {
+  const { token } = await signUp();
+  const { seller } = (await t.request('POST', '/api/sellers/register', { token, body: store() })).body.data;
+  const product = await createProduct(t.db, seller.id, { price: 28000, quantity_available: 3 });
+  const init = await t.request('POST', '/api/orders/create', {
+    body: { orders: [{ sellerId: seller.id, items: [{ productId: product.id, quantity: 1 }] }], deliveryDetails: guestDelivery() },
+  });
+  assert.equal(init.status, 200, JSON.stringify(init.body));
+
+  const { rows } = await t.db.query('SELECT paystack_subaccount_code FROM sellers WHERE id = $1', [seller.id]);
+  const { request } = t.paystack.transactions.get(init.body.data.reference);
+  assert.equal(request.subaccount, rows[0].paystack_subaccount_code);
+  assert.equal(request.transaction_charge, 140000); // 5% of N28,000, in kobo
 });

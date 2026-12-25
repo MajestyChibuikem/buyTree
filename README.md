@@ -12,7 +12,7 @@ Think Shopify, not Amazon.
 - A dedicated store link matching their brand name
 - Product and inventory management (with in-browser HEIC → JPEG conversion for iPhone photos)
 - Order tracking and fulfillment tools
-- Paystack-powered payments with automatic payout (T+1 after delivery)
+- Paystack-powered payments with automatic payout: Paystack sends each seller their share, normally the next working day
 - Analytics and revenue tracking
 - Dispute resolution with buyer protection
 
@@ -31,7 +31,7 @@ Think Shopify, not Amazon.
 
 - BuyTree takes a 5% fee on every transaction
 - Sellers must be approved by a BuyTree admin before going live
-- Sellers are paid out T+1 after the buyer confirms delivery
+- Paystack splits each payment: 95% goes to the seller's bank, normally the next working day, and 5% to BuyTree, which pays Paystack's fee from it
 
 ## Tech Stack
 

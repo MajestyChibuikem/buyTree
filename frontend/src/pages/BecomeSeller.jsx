@@ -240,9 +240,8 @@ export default function BecomeSeller() {
               </h4>
               <ul className="text-xs text-blue-800 space-y-1">
                 <li>• You keep 95% of each sale</li>
-                <li>• BuyTree takes 5% platform fee</li>
-                <li>• Payments are held for 24 hours after delivery</li>
-                <li>• Money goes directly to your bank account</li>
+                <li>• BuyTree takes a 5% platform fee, which includes Paystack's charges</li>
+                <li>• Paystack sends your share straight to this bank account, normally the next working day</li>
               </ul>
             </div>
 

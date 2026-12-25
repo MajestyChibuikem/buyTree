@@ -104,7 +104,7 @@ const limits = {
     limit: 120,
     message: tryAgain('in a few minutes'),
   }),
-  // Confirming delivery releases a payout; a dispute notifies the seller.
+  // Confirming delivery closes an order; a dispute notifies the seller.
   trackWrite: limiter({
     windowMs: 15 * MINUTE,
     limit: 10,

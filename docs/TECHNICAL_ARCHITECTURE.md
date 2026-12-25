@@ -58,6 +58,7 @@ Each shop has its own cart. Adding a product at one shop never touches the cart 
 - **Guests:** the cart, delivery details and recent orders are kept in the browser under `buytree:<shopSlug>:cart`, `:delivery` and `:orders`.
 - **Signed-in buyers:** the server keeps one `carts` row per user, and `/api/cart` only sees and changes the items of the shop the buyer is signed in at.
 - **Payment:** `initializeCheckout` refuses an order with more than one shop (`MULTIPLE_SELLERS`), and refuses a product that doesn't belong to the shop being paid. Paying one shop leaves the carts at other shops alone.
+- **Payout:** Paystack splits the payment. The seller's share goes to their subaccount and BuyTree keeps `transaction_charge` (5%). A shop without a working subaccount is refused at checkout (`SHOP_CANNOT_BE_PAID`).
 
 Covered by `backend/test/shop-walls.test.js`.
 

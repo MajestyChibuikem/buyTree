@@ -306,8 +306,6 @@ const updateOrderStatus = async (req, res) => {
              ready_for_pickup_at = CASE WHEN $1::varchar = 'ready_for_pickup' THEN CURRENT_TIMESTAMP ELSE ready_for_pickup_at END,
              shipped_at = CASE WHEN $1::varchar = 'in_transit' THEN CURRENT_TIMESTAMP ELSE shipped_at END,
              delivered_at = CASE WHEN $1::varchar = 'delivered' THEN CURRENT_TIMESTAMP ELSE delivered_at END,
-             payout_date = CASE WHEN $1::varchar = 'delivered' THEN CURRENT_TIMESTAMP + INTERVAL '1 day' ELSE payout_date END,
-             payout_status = CASE WHEN $1::varchar = 'delivered' THEN 'scheduled' ELSE payout_status END,
              updated_at = CURRENT_TIMESTAMP
          WHERE id = $2 AND seller_id = $3
          RETURNING *`,
@@ -676,8 +674,6 @@ const markDeliveredByBuyer = async (orderId, changedBy, note) => {
       `UPDATE orders
        SET status = 'delivered',
            delivered_at = CURRENT_TIMESTAMP,
-           payout_date = CURRENT_TIMESTAMP + INTERVAL '1 day',
-           payout_status = 'scheduled',
            updated_at = CURRENT_TIMESTAMP
        WHERE id = $1 AND status = 'in_transit'
        RETURNING *`,
@@ -808,7 +804,7 @@ const getOrderByTrackingToken = async (req, res) => {
 
     // Only this order. A tracking link used to list every order placed with the same
     // email, each with its own tracking token, so anyone holding one link could
-    // confirm delivery on (releasing the payout) or dispute the buyer's other orders.
+    // confirm delivery on or dispute the buyer's other orders.
     res.json({
       success: true,
       data: { order },

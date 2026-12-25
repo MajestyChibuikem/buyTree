@@ -29,13 +29,17 @@ class CheckoutError extends Error {
 // Money is handled in whole kobo everywhere; naira only at the DB/display edge.
 const nairaToKobo = (naira) => Math.round(Number(naira) * 100);
 const koboToNaira = (kobo) => (kobo / 100).toFixed(2);
+
+// Stores made with the old test bank have an invented code that Paystack doesn't know
+const canBePaid = (subaccountCode) => Boolean(subaccountCode) && !subaccountCode.startsWith('ACCT_test_');
 const platformFeeKobo = (orderKobo) => Math.round((orderKobo * PLATFORM_FEE_PERCENT) / 100);
 
 const isEmail = (value) => typeof value === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 
 /**
  * Validate the cart against the database, price it on the server, save a payment
- * intent, then initialize the Paystack transaction for exactly that amount.
+ * intent, then initialize the Paystack transaction for exactly that amount. Paystack
+ * splits the payment: the seller's share goes to their bank, the platform fee to BuyTree.
  *
  * One payment covers one shop: BuyTree storefronts are per-seller and the cart is
  * isolated per shop, and orders.paystack_reference is unique.
@@ -69,8 +73,13 @@ async function initializeCheckout({ userId, orders, deliveryDetails }) {
     throw new CheckoutError(400, 'Your cart is empty');
   }
 
-  const sellerResult = await db.query('SELECT id, shop_name FROM sellers WHERE id = $1', [sellerId]);
+  const sellerResult = await db.query('SELECT id, paystack_subaccount_code FROM sellers WHERE id = $1', [sellerId]);
   if (sellerResult.rows.length === 0) throw new CheckoutError(404, 'Shop not found');
+  const subaccount = sellerResult.rows[0].paystack_subaccount_code;
+  if (!canBePaid(subaccount)) {
+    // Never take money for a seller who can't be paid
+    throw new CheckoutError(409, "This shop can't take payments at the moment", 'SHOP_CANNOT_BE_PAID');
+  }
 
   // Merge repeated lines for the same product and validate quantities.
   const quantities = new Map();
@@ -143,6 +152,10 @@ async function initializeCheckout({ userId, orders, deliveryDetails }) {
       currency: 'NGN',
       reference,
       callback_url: `${process.env.FRONTEND_URL}/payment/callback`,
+      subaccount,
+      // Our share in kobo, so the split always matches the fee saved on the order
+      transaction_charge: platformFeeKobo(amountKobo),
+      bearer: 'account', // Paystack's own fee comes out of BuyTree's share
       metadata: { reference },
     });
   } catch (error) {
@@ -280,13 +293,18 @@ async function completePayment(reference) {
     const orderNumber = `ORD-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
     const trackingToken = generateTrackingToken();
 
+    // 'automatic': Paystack pays the seller. 'pending': the whole payment came to
+    // BuyTree, which owes the seller their share.
+    const wasSplit = Boolean(transaction.subaccount?.subaccount_code);
+    if (!wasSplit) console.error(`Payment ${reference} was not split: seller ${intent.seller_id} must be paid by hand`);
+
     const orderResult = await client.query(
       `INSERT INTO orders (
          order_number, buyer_id, seller_id, total_amount, platform_fee, seller_amount,
          status, payment_status, paystack_reference,
          delivery_name, delivery_phone, delivery_address, notes,
-         estimated_delivery_date, buyer_email, tracking_token
-       ) VALUES ($1, $2, $3, $4, $5, $6, 'pending', 'paid', $7, $8, $9, $10, $11, $12, $13, $14)
+         estimated_delivery_date, buyer_email, tracking_token, payout_status
+       ) VALUES ($1, $2, $3, $4, $5, $6, 'pending', 'paid', $7, $8, $9, $10, $11, $12, $13, $14, $15)
        RETURNING id`,
       [
         orderNumber,
@@ -303,6 +321,7 @@ async function completePayment(reference) {
         estimatedDeliveryDate,
         intent.buyer_email,
         trackingToken,
+        wasSplit ? 'automatic' : 'pending',
       ]
     );
     const orderId = orderResult.rows[0].id;
@@ -396,6 +415,7 @@ function isValidWebhookSignature(rawBody, signature) {
 }
 
 module.exports = {
+  PLATFORM_FEE_PERCENT,
   CheckoutError,
   initializeCheckout,
   completePayment,
