@@ -215,8 +215,12 @@ const sendOrderStatusUpdate = async (orderData) => {
         title: 'Your order is being processed',
         message: `Your order from ${shopName} is now being prepared.`,
       },
-      shipped: {
-        title: 'Your order has been shipped',
+      ready_for_pickup: {
+        title: 'Your order is ready',
+        message: `Your order from ${shopName} is packed and ready for pickup or delivery.`,
+      },
+      in_transit: {
+        title: 'Your order is on its way',
         message: `Great news! Your order from ${shopName} is on its way to you.`,
       },
       delivered: {

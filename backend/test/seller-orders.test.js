@@ -73,6 +73,17 @@ describe('sellers see guest orders', () => {
     assert.equal(Number(g.total_amount), 5000);
     assert.equal(Number(g.platform_fee), 250);
     assert.equal(Number(g.seller_amount), 4750);
+    assert.equal(g.payout_status, 'automatic');
+  });
+
+  test('buyers get an email for every step a seller moves an order to', async () => {
+    const { sendOrderStatusUpdate } = require('../src/services/emailService');
+    for (const status of ['ready_for_pickup', 'in_transit', 'delivered']) {
+      const sent = await sendOrderStatusUpdate({
+        status, order_number: 'BT-1', buyer_email: guest.email, delivery_name: guest.name, shop_name: seller.shop_name,
+      });
+      assert.equal(sent.success, true, `no email for ${status}`);
+    }
   });
 
   test("seller's product list says each product is active", async () => {

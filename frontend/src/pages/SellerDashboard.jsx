@@ -4,6 +4,7 @@ import { orderService, analyticsService, sellerService } from '../services/api';
 import useDataRefresh from '../hooks/useDataRefresh';
 import CinematicDashboardLayout from '../layouts/CinematicDashboardLayout';
 import { motion as Motion, useScroll, useTransform } from 'framer-motion';
+import { statusLabel, statusPill } from '../utils/orderStatus';
 
 // --- Reusable Scroll Reveal Component ---
 const FadeInScroll = ({ children, className }) => {
@@ -260,28 +261,14 @@ export default function SellerDashboard() {
               {/* Rows */}
               <div className="flex flex-col">
                 {recentOrders && recentOrders.length > 0 ? recentOrders.map((order, i) => {
-                  const statusMap = {
-                    'pending_payment': 'Pending',
-                    'payment_confirmed': 'Confirmed',
-                    'processing': 'Processing',
-                    'shipped': 'Shipped',
-                    'delivered': 'Delivered',
-                    'cancelled': 'Canceled',
-                  };
-                  const displayStatus = statusMap[order.status] || order.status;
-                  
                   return (
                     <div key={order.id || i} className="grid grid-cols-5 gap-6 py-6 border-t border-zinc-200 hover:bg-zinc-50/50 transition-colors group cursor-pointer">
                       <div className="text-zinc-500 font-mono text-sm self-center">#{order.order_number}</div>
                       <div className="font-bold text-zinc-900 self-center group-hover:text-cinematic-dark transition-colors">{order.first_name} {order.last_name}</div>
                       <div className="font-black text-zinc-900 text-lg self-center">{formatPrice(order.total_amount || order.seller_amount)}</div>
                       <div className="self-center">
-                        <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold border ${
-                          displayStatus === 'Delivered' ? 'border-cinematic-dark text-cinematic-dark bg-cinematic-dark/10' :
-                          displayStatus === 'Pending' ? 'border-yellow-500 text-yellow-600 bg-yellow-500/10' :
-                          'border-blue-500 text-blue-600 bg-blue-500/10'
-                        }`}>
-                          {displayStatus}
+                        <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold border ${statusPill(order.status)}`}>
+                          {statusLabel(order.status)}
                         </span>
                       </div>
                       <div className="text-zinc-500 font-medium text-sm self-center text-right">{formatDate(order.created_at)}</div>

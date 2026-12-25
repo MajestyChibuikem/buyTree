@@ -4,6 +4,7 @@ import { useShopAccount } from '../context/ShopAccountContext';
 import { useShopContext } from '../context/ShopContext';
 import { orderService } from '../services/api';
 import { brandStyle } from '../utils/brand';
+import { statusLabel } from '../utils/orderStatus';
 import { readShopData, shopPath } from '../utils/shopScope';
 
 export default function Orders() {
@@ -88,7 +89,8 @@ export default function Orders() {
     const colors = {
       pending: 'border-zinc-300 text-zinc-500 bg-zinc-50',
       processing: 'border-zinc-900 text-zinc-900 bg-zinc-100',
-      shipped: 'border-zinc-955 text-zinc-955 bg-zinc-50',
+      ready_for_pickup: 'border-zinc-900 text-zinc-900 bg-zinc-100',
+      in_transit: 'border-cinematic-dark text-cinematic-dark bg-white',
       delivered: 'bg-zinc-900 text-white border-zinc-900',
       cancelled: 'border-red-600 text-red-600 bg-red-50',
     };
@@ -194,7 +196,7 @@ export default function Orders() {
                   </div>
                   <div className="flex items-center gap-4">
                     <span className={`px-3 py-1 border text-[9px] font-black uppercase tracking-widest ${getStatusColor(order.status)}`}>
-                      {order.status}
+                      {statusLabel(order.status)}
                     </span>
                     <button
                       onClick={() => openOrder(order.tracking_token)}
