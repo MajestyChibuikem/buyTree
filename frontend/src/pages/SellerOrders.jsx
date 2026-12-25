@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
 import { useAuth } from '../context/AuthContext';
 import { orderService } from '../services/api';
+import { nextStatus, orderSteps, statusLabel, statusPill } from '../utils/orderStatus';
+import { openWhatsAppChat } from '../utils/whatsapp';
 import useDataRefresh from '../hooks/useDataRefresh';
 import { createPortal } from 'react-dom';
 // Modals render on <body> so they sit above the dashboard sidebar.
@@ -34,6 +36,7 @@ export default function SellerOrders() {
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [statusNote, setStatusNote] = useState('');
   useEscapeKey(showDetailModal && !updatingStatus, () => setShowDetailModal(false));
 
   useEffect(() => {
@@ -57,7 +60,8 @@ export default function SellerOrders() {
   const handleStatusUpdate = async (orderId, newStatus) => {
     try {
       setUpdatingStatus(true);
-      await orderService.updateOrderStatus(orderId, { status: newStatus });
+      await orderService.updateOrderStatus(orderId, { status: newStatus, notes: statusNote.trim() || undefined });
+      setStatusNote('');
       setOrders(orders.map(order =>
         order.id === orderId ? { ...order, status: newStatus } : order
       ));
@@ -87,49 +91,11 @@ export default function SellerOrders() {
     });
   };
 
-  const getStatusStyle = (status) => {
-    const colors = {
-      pending: 'bg-yellow-50 text-yellow-700 border-yellow-200',
-      processing: 'bg-blue-50 text-blue-700 border-blue-200',
-      ready_for_pickup: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-      in_transit: 'bg-purple-50 text-purple-700 border-purple-200',
-      delivered: 'bg-cinematic-dark/10 text-cinematic-dark border-cinematic-dark/20',
-      cancelled: 'bg-red-50 text-red-700 border-red-200',
-    };
-    return colors[status] || 'bg-zinc-100 text-zinc-600 border-zinc-200';
-  };
-
-  const getNextStatus = (currentStatus) => {
-    const statusFlow = {
-      pending: 'processing',
-      processing: 'ready_for_pickup',
-      ready_for_pickup: 'in_transit',
-      in_transit: 'delivered',
-    };
-    return statusFlow[currentStatus];
-  };
-
-  const getNextStatusLabel = (currentStatus) => {
-    const labels = {
-      pending: 'Start Processing',
-      processing: 'Ready for Pickup',
-      ready_for_pickup: 'In Transit',
-      in_transit: 'Mark Delivered',
-    };
-    return labels[currentStatus];
-  };
-
-  const formatStatusLabel = (status) => {
-    const labels = {
-      all: 'All',
-      pending: 'Pending',
-      processing: 'Processing',
-      ready_for_pickup: 'Ready for Pickup',
-      in_transit: 'In Transit',
-      delivered: 'Delivered',
-      cancelled: 'Cancelled',
-    };
-    return labels[status] || status;
+  const nextStepLabels = {
+    processing: 'Start Processing',
+    ready_for_pickup: 'Ready for Pickup',
+    in_transit: 'Send Out',
+    delivered: 'Mark Delivered',
   };
 
   const filteredOrders = orders.filter(order => {
@@ -143,6 +109,10 @@ export default function SellerOrders() {
 
   const totalEarnings = orders
     .filter(o => o.payment_status === 'paid')
+    .reduce((sum, order) => sum + parseFloat(order.seller_amount || 0), 0);
+  // Orders Paystack couldn't split: BuyTree holds the seller's share of these
+  const owed = orders
+    .filter(o => o.payout_status === 'pending')
     .reduce((sum, order) => sum + parseFloat(order.seller_amount || 0), 0);
   const pendingOrdersCount = orders.filter(o => o.status === 'pending').length;
   const processingOrdersCount = orders.filter(o => o.status === 'processing').length;
@@ -196,10 +166,26 @@ export default function SellerOrders() {
           </div>
         </FadeInScroll>
 
+        {/* PAYOUTS */}
+        <FadeInScroll className="py-16 border-b border-zinc-200 grid grid-cols-1 md:grid-cols-[1fr_1.4fr] gap-6 md:gap-16 md:items-end">
+          <div>
+            <p className="text-zinc-500 font-bold tracking-[0.2em] uppercase text-xs mb-4">Payouts</p>
+            <p className="text-4xl sm:text-5xl font-black tracking-tight text-cinematic-dark">Automatic</p>
+          </div>
+          <div className="text-zinc-500 leading-relaxed">
+            <p>Paystack sends your share of every order to your bank, normally the next working day. There's nothing to request.</p>
+            {owed > 0 && (
+              <p className="mt-3 font-bold text-zinc-900">
+                BuyTree received {formatPrice(owed)} of your share directly and owes it to you.
+              </p>
+            )}
+          </div>
+        </FadeInScroll>
+
         {/* TABS & SEARCH (Editorial Minimalist) */}
         <FadeInScroll className="py-12 border-b border-zinc-200 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
            <div className="flex gap-8 overflow-x-auto pb-4 lg:pb-0 hide-scrollbar flex-1">
-             {['all', 'pending', 'processing', 'ready_for_pickup', 'in_transit', 'delivered'].map((status) => {
+             {['all', 'pending', 'processing', 'ready_for_pickup', 'in_transit', 'delivered', 'cancelled'].map((status) => {
                const count = status === 'all' ? orders.length : orders.filter(o => o.status === status).length;
                const isActive = filterStatus === status;
                return (
@@ -210,7 +196,7 @@ export default function SellerOrders() {
                      isActive ? 'border-cinematic-dark text-cinematic-dark' : 'border-transparent text-zinc-400 hover:text-zinc-900'
                    }`}
                  >
-                   <span className="font-bold tracking-[0.1em] uppercase text-xs">{formatStatusLabel(status)}</span>
+                   <span className="font-bold tracking-[0.1em] uppercase text-xs">{status === 'all' ? 'All' : statusLabel(status)}</span>
                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${isActive ? 'bg-cinematic-dark/10' : 'bg-zinc-100'}`}>
                      {count}
                    </span>
@@ -244,13 +230,13 @@ export default function SellerOrders() {
             </div>
           ) : filteredOrders.length === 0 ? (
             <div className="py-24 text-center">
-              <h3 className="text-3xl font-black tracking-tight text-zinc-300 mb-2">No {filterStatus !== 'all' ? filterStatus : ''} orders</h3>
+              <h3 className="text-3xl font-black tracking-tight text-zinc-300 mb-2">{searchQuery ? 'No orders match your search' : `No ${filterStatus === 'all' ? '' : `${statusLabel(filterStatus).toLowerCase()} `}orders yet`}</h3>
             </div>
           ) : (
-            <div className="w-full lg:overflow-x-auto">
-              <div className="lg:min-w-[1000px] border-t-2 border-zinc-900 lg:border-t-0">
+            <div className="w-full">
+              <div className="border-t-2 border-zinc-900 xl:border-t-0">
                 {/* Header (a table on large screens, cards on phones) */}
-                <div className="hidden lg:grid grid-cols-[1fr_2fr_1.5fr_1.5fr_2fr] gap-6 border-t-2 border-zinc-900 py-6">
+                <div className="hidden xl:grid grid-cols-[1fr_1.4fr_1.2fr_9.5rem_15rem] gap-6 border-t-2 border-zinc-900 py-6">
                    <div className="text-zinc-500 font-bold tracking-[0.2em] uppercase text-xs">Order</div>
                    <div className="text-zinc-500 font-bold tracking-[0.2em] uppercase text-xs">Customer</div>
                    <div className="text-zinc-500 font-bold tracking-[0.2em] uppercase text-xs">Earnings</div>
@@ -261,37 +247,37 @@ export default function SellerOrders() {
                 {/* Rows */}
                 <div className="flex flex-col">
                   {filteredOrders.map((order, i) => (
-                    <div key={order.id} className="grid grid-cols-2 lg:grid-cols-[1fr_2fr_1.5fr_1.5fr_2fr] gap-x-4 gap-y-3 lg:gap-6 py-6 lg:py-8 border-t border-zinc-200 first:border-t-0 lg:first:border-t hover:bg-zinc-50/50 transition-colors group">
-                      <div className="self-center col-span-2 lg:col-span-1 min-w-0">
+                    <div key={order.id} className="grid grid-cols-2 xl:grid-cols-[1fr_1.4fr_1.2fr_9.5rem_15rem] gap-x-4 gap-y-3 xl:gap-6 py-6 xl:py-8 border-t border-zinc-200 first:border-t-0 xl:first:border-t hover:bg-zinc-50/50 transition-colors group">
+                      <div className="self-center col-span-2 xl:col-span-1 min-w-0">
                          <p className="text-zinc-500 font-mono text-sm break-all">#{order.order_number}</p>
                          <p className="text-zinc-400 text-[10px] font-bold uppercase tracking-widest mt-1">{formatDate(order.created_at)}</p>
                       </div>
-                      <div className="self-center col-span-2 lg:col-span-1 min-w-0">
+                      <div className="self-center col-span-2 xl:col-span-1 min-w-0">
                          <p className="font-bold text-zinc-900 text-lg group-hover:text-cinematic-dark transition-colors">{order.first_name} {order.last_name}</p>
                          <p className="text-zinc-500 text-xs font-medium mt-1 truncate">{order.email}</p>
                       </div>
                       <div className="self-center">
                          <p className="font-black text-zinc-900 text-xl">{formatPrice(order.seller_amount)}</p>
                       </div>
-                      <div className="self-center justify-self-end lg:justify-self-auto">
-                        <span className={`inline-block px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest border ${getStatusStyle(order.status)}`}>
-                          {formatStatusLabel(order.status)}
+                      <div className="self-center justify-self-end xl:justify-self-auto">
+                        <span className={`inline-block px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest border ${statusPill(order.status)}`}>
+                          {statusLabel(order.status)}
                         </span>
                       </div>
-                      <div className="self-center col-span-2 lg:col-span-1 flex items-center justify-between lg:justify-end gap-6">
+                      <div className="self-center col-span-2 xl:col-span-1 flex items-center justify-between xl:justify-end gap-6 xl:gap-4">
                         <button
-                          onClick={() => { setSelectedOrder(order); setShowDetailModal(true); }}
-                          className="text-zinc-400 hover:text-zinc-900 text-xs font-bold uppercase tracking-widest transition-colors"
+                          onClick={() => { setSelectedOrder(order); setStatusNote(''); setShowDetailModal(true); }}
+                          className="text-zinc-400 hover:text-zinc-900 whitespace-nowrap text-xs font-bold uppercase tracking-widest transition-colors"
                         >
                           Details
                         </button>
-                        {order.status !== 'delivered' && order.status !== 'cancelled' && (
+                        {nextStatus(order.status) && (
                           <button
-                            onClick={() => handleStatusUpdate(order.id, getNextStatus(order.status))}
+                            onClick={() => handleStatusUpdate(order.id, nextStatus(order.status))}
                             disabled={updatingStatus}
-                            className="text-cinematic-dark hover:text-cinematic-dark/70 text-xs font-bold uppercase tracking-widest transition-colors disabled:opacity-50"
+                            className="text-cinematic-dark hover:text-cinematic-dark/70 whitespace-nowrap text-xs font-bold uppercase tracking-widest transition-colors disabled:opacity-50"
                           >
-                            {updatingStatus ? 'Wait...' : getNextStatusLabel(order.status)} →
+                            {updatingStatus ? 'Wait...' : nextStepLabels[nextStatus(order.status)]} →
                           </button>
                         )}
                       </div>
@@ -341,14 +327,44 @@ export default function SellerOrders() {
                 </button>
               </div>
 
-              <div className="px-6 md:px-12 py-8 md:py-12 space-y-10 md:space-y-12 max-h-[70vh] md:max-h-[60vh] overflow-y-auto">
+              <div className="px-6 md:px-12 py-8 md:py-12 space-y-10 md:space-y-12 max-h-[70vh] md:max-h-[60vh] overflow-y-auto" data-lenis-prevent>
                 
-                {/* Status Tracker */}
+                {/* Progress, and moving the order on */}
                 <div>
-                   <p className="text-zinc-500 text-xs font-bold uppercase tracking-[0.2em] mb-4">Current Status</p>
-                   <span className={`inline-block px-4 py-2 rounded-full text-xs font-bold uppercase tracking-widest border ${getStatusStyle(selectedOrder.status)}`}>
-                      {formatStatusLabel(selectedOrder.status)}
-                   </span>
+                  <p className="text-zinc-500 text-xs font-bold uppercase tracking-[0.2em] mb-4">Progress</p>
+                  {selectedOrder.status === 'cancelled' ? (
+                    <p className="text-2xl font-black text-red-600">Cancelled</p>
+                  ) : (
+                    <>
+                      <p className="text-2xl font-black text-zinc-900 mb-4">{statusLabel(selectedOrder.status)}</p>
+                      <div className="flex gap-1.5" aria-hidden="true">
+                        {orderSteps(selectedOrder.status).map((step) => (
+                          <span key={step.key} className={`h-1.5 flex-1 ${step.done ? 'bg-cinematic-dark' : 'bg-zinc-200'}`} />
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  {nextStatus(selectedOrder.status) && (
+                    <div className="mt-6 flex flex-col sm:flex-row sm:items-end gap-4">
+                      <label className="flex-1">
+                        <span className="text-xs text-zinc-500">Note about this update (optional)</span>
+                        <input
+                          type="text"
+                          value={statusNote}
+                          onChange={(e) => setStatusNote(e.target.value)}
+                          maxLength={500}
+                          className="mt-1 w-full bg-transparent border-b-2 border-zinc-300 py-2 text-base sm:text-sm font-bold text-zinc-900 focus:outline-none focus:border-cinematic-dark transition-colors"
+                        />
+                      </label>
+                      <button
+                        onClick={() => handleStatusUpdate(selectedOrder.id, nextStatus(selectedOrder.status))}
+                        disabled={updatingStatus}
+                        className="px-6 py-4 bg-zinc-900 text-white font-bold uppercase tracking-widest text-xs hover:bg-cinematic-dark transition-colors disabled:opacity-50"
+                      >
+                        {updatingStatus ? 'Updating...' : nextStepLabels[nextStatus(selectedOrder.status)]}
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {/* What to pack */}
@@ -388,6 +404,14 @@ export default function SellerOrders() {
                      <p className="text-zinc-900 font-bold text-lg">{selectedOrder.delivery_name}</p>
                      <p className="text-zinc-500 text-sm mt-1">{selectedOrder.delivery_phone}</p>
                      <p className="text-zinc-500 text-sm mt-1">{selectedOrder.delivery_address}</p>
+                     {selectedOrder.delivery_phone && (
+                       <button
+                         onClick={() => openWhatsAppChat(selectedOrder.delivery_phone, `Hello! Regarding order ${selectedOrder.order_number}`)}
+                         className="mt-4 text-cinematic-dark hover:text-zinc-900 text-xs font-bold uppercase tracking-widest transition-colors"
+                       >
+                         Message on WhatsApp →
+                       </button>
+                     )}
                    </div>
                 </div>
 
@@ -405,8 +429,15 @@ export default function SellerOrders() {
                      </div>
                      <div className="border-t-2 border-zinc-900 pt-4 flex justify-between items-end mt-4">
                        <span className="text-zinc-900 font-bold uppercase tracking-widest text-xs">Your Earnings</span>
-                       <span className="font-black text-cinematic-dark text-4xl">{formatPrice(selectedOrder.seller_amount)}</span>
+                       <span className="font-black text-cinematic-dark text-3xl sm:text-4xl">{formatPrice(selectedOrder.seller_amount)}</span>
                      </div>
+                     {selectedOrder.payout_status && (
+                       <p className="text-sm text-zinc-500 leading-relaxed">
+                         {selectedOrder.payout_status === 'automatic'
+                           ? 'Sent to your bank by Paystack, normally the working day after the sale.'
+                           : 'BuyTree received this payment directly and owes you your share.'}
+                       </p>
+                     )}
                    </div>
                 </div>
 

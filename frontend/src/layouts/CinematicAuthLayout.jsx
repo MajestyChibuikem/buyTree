@@ -16,7 +16,7 @@ export default function CinematicAuthLayout({
     <div className="flex min-h-screen w-full bg-cinematic-bgDark text-white font-cinematic">
       
       {/* LEFT SIDE: Cinematic Image Panel (Hidden on mobile) */}
-      <div className="relative hidden lg:flex lg:w-1/2 overflow-hidden bg-black flex-col justify-end p-16">
+      <div className="hidden lg:flex lg:w-1/2 lg:sticky lg:top-0 lg:h-screen overflow-hidden bg-black flex-col justify-end p-16">
         <motion.div 
           className="absolute inset-0 z-0"
           initial={{ scale: 1.05, opacity: 0 }}

@@ -65,7 +65,7 @@ export default function ReviewForm({ productId, orderId, productName, trackingTo
         >
           <svg
             className={`w-8 h-8 transition-colors ${
-              isActive ? 'text-yellow-400' : 'text-gray-300'
+              isActive ? 'text-cinematic-dark' : 'text-zinc-200'
             } hover:scale-110 transform`}
             fill="currentColor"
             viewBox="0 0 20 20"

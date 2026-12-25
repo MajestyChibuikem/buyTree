@@ -23,7 +23,6 @@ import Orders from './pages/Orders';
 import ShopLogin from './pages/ShopLogin';
 import OrderDetail from './pages/OrderDetail';
 import SellerOrders from './pages/SellerOrders';
-import SellerOrderManagement from './pages/SellerOrderManagement';
 import AdminDashboard from './pages/AdminDashboard';
 import AdminSellers from './pages/AdminSellers';
 import AdminOrders from './pages/AdminOrders';
@@ -114,13 +113,10 @@ function App() {
               </ProtectedRoute>
             }
           />
+          {/* This page became part of Orders */}
           <Route
             path="/seller/order-management"
-            element={
-              <ProtectedRoute requiresStore>
-                <SellerOrderManagement />
-              </ProtectedRoute>
-            }
+            element={<Navigate to="/seller/orders" replace />}
           />
           <Route
             path="/seller/products"

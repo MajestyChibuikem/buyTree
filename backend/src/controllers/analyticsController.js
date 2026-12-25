@@ -29,7 +29,7 @@ const getSellerAnalytics = async (req, res) => {
         COALESCE(AVG(o.total_amount), 0) as average_order_value,
         COUNT(DISTINCT CASE WHEN o.status = 'pending' THEN o.id END) as pending_orders,
         COUNT(DISTINCT CASE WHEN o.status = 'processing' THEN o.id END) as processing_orders,
-        COUNT(DISTINCT CASE WHEN o.status = 'shipped' THEN o.id END) as shipped_orders,
+        COUNT(DISTINCT CASE WHEN o.status = 'in_transit' THEN o.id END) as shipped_orders,
         COUNT(DISTINCT CASE WHEN o.status = 'delivered' THEN o.id END) as delivered_orders
       FROM orders o
       WHERE o.seller_id = $1 AND o.payment_status = 'paid'`,

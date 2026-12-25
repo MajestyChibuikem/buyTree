@@ -5,6 +5,7 @@ import SaveDetailsOffer from '../components/SaveDetailsOffer';
 import { useShopContext } from '../context/ShopContext';
 import { brandStyle } from '../utils/brand';
 import { orderService } from '../services/api';
+import { orderSteps, statusLabel } from '../utils/orderStatus';
 import { shopPath } from '../utils/shopScope';
 import { motion as Motion } from 'framer-motion';
 import ReviewForm from '../components/reviews/ReviewForm';
@@ -70,7 +71,8 @@ export default function OrderDetail() {
     const colors = {
       pending: 'border-zinc-300 text-zinc-500',
       processing: 'border-zinc-900 text-zinc-900',
-      shipped: 'border-cinematic-dark text-cinematic-dark',
+      ready_for_pickup: 'border-zinc-900 text-zinc-900',
+      in_transit: 'border-cinematic-dark text-cinematic-dark',
       delivered: 'bg-zinc-900 text-white border-zinc-900',
       cancelled: 'border-red-600 text-red-600',
     };
@@ -98,24 +100,6 @@ export default function OrderDetail() {
     } finally {
       setConfirming(false);
     }
-  };
-
-  const getStatusSteps = () => {
-    const steps = [
-      { key: 'pending', label: 'Order Placed' },
-      { key: 'processing', label: 'Processing' },
-      { key: 'shipped', label: 'Shipped' },
-      { key: 'delivered', label: 'Delivered' },
-    ];
-
-    const statusOrder = ['pending', 'processing', 'shipped', 'delivered'];
-    const currentIndex = statusOrder.indexOf(order?.status);
-
-    return steps.map((step, index) => ({
-      ...step,
-      completed: index <= currentIndex,
-      active: index === currentIndex,
-    }));
   };
 
   if (loading) {
@@ -147,7 +131,7 @@ export default function OrderDetail() {
     );
   }
 
-  const statusSteps = getStatusSteps();
+  const statusSteps = orderSteps(order.status);
 
   return (
     <div className="min-h-screen bg-white font-cinematic text-zinc-900 pb-12" style={brandStyle(currentShop)}>
@@ -172,7 +156,7 @@ export default function OrderDetail() {
             </div>
             <div className="flex items-center">
               <span className={`px-4 py-1.5 border text-[10px] font-black uppercase tracking-widest ${getStatusColor(order.status)}`}>
-                {order.status}
+                {statusLabel(order.status)}
               </span>
             </div>
           </div>
@@ -193,13 +177,13 @@ export default function OrderDetail() {
                 <div className="relative">
                   <div className="absolute top-3 left-3 right-3 h-0.5 bg-zinc-200" />
                   <div className="relative flex justify-between gap-2">
-                    {statusSteps.map((step, index) => (
-                      <div key={step.key} className="flex flex-col items-center">
-                        <div className={`w-6 h-6 rounded-full border-2 bg-zinc-50 z-10 transition-colors ${
-                          step.completed ? 'border-zinc-900 bg-zinc-900' : 'border-zinc-300'
+                    {statusSteps.map((step) => (
+                      <div key={step.key} className="flex flex-1 flex-col items-center first:items-start last:items-end">
+                        <div className={`w-6 h-6 rounded-full border-2 z-10 transition-colors ${
+                          step.done ? 'border-zinc-900 bg-zinc-900' : 'border-zinc-300 bg-zinc-50'
                         }`} />
-                        <p className={`mt-4 text-[9px] sm:text-[10px] font-bold uppercase tracking-wide sm:tracking-widest transition-colors text-center ${
-                          step.completed ? 'text-zinc-900' : 'text-zinc-400'
+                        <p className={`mt-4 text-[9px] sm:text-[10px] font-bold uppercase tracking-wide sm:tracking-widest transition-colors text-center first:text-left ${
+                          step.done ? 'text-zinc-900' : 'text-zinc-400'
                         }`}>
                           {step.label}
                         </p>
@@ -367,7 +351,7 @@ export default function OrderDetail() {
 
               {/* Actions */}
               <div className="space-y-4">
-                {order.status === 'delivered' && !order.delivery_confirmed_at && (
+                {order.status === 'in_transit' && (
                   <button
                     onClick={() => setShowConfirmModal(true)}
                     className="w-full px-8 py-4 bg-cinematic-dark text-white font-black uppercase tracking-widest text-[10px] hover:bg-zinc-900 transition-colors"
@@ -375,9 +359,9 @@ export default function OrderDetail() {
                     Confirm Delivery
                   </button>
                 )}
-                {order.delivery_confirmed_at && (
+                {order.status === 'delivered' && (
                   <div className="w-full px-8 py-4 bg-zinc-900 text-white font-black uppercase tracking-widest text-[10px] text-center border border-zinc-900">
-                    DELIVERY CONFIRMED
+                    Delivered
                   </div>
                 )}
                 <button
@@ -409,7 +393,7 @@ export default function OrderDetail() {
             </div>
 
             <p className="text-sm font-medium text-zinc-600 mb-8">
-              Confirming delivery finalizes the order and releases payment. How was your experience?
+              Only confirm once you have your order in hand. How was your experience?
             </p>
 
             {/* Rating */}

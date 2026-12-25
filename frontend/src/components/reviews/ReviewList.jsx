@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { reviewService } from '../../services/api';
 import { useShopAccount } from '../../context/ShopAccountContext';
 import { useShopContext } from '../../context/ShopContext';
+import { formatDate } from '../../utils/format';
 
 export default function ReviewList({ productId }) {
   const { shopSlug } = useShopContext();
@@ -66,7 +67,7 @@ export default function ReviewList({ productId }) {
     return [...Array(5)].map((_, index) => (
       <svg
         key={index}
-        className={`w-5 h-5 ${index < rating ? 'text-yellow-400' : 'text-gray-300'}`}
+        className={`w-5 h-5 ${index < rating ? 'text-cinematic-dark' : 'text-zinc-200'}`}
         fill="currentColor"
         viewBox="0 0 20 20"
       >
@@ -82,33 +83,30 @@ export default function ReviewList({ productId }) {
 
   if (loading && reviews.length === 0) {
     return (
-      <div className="text-center py-8">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-zinc-900 mx-auto"></div>
-        <p className="mt-2 text-gray-600">Loading reviews...</p>
+      <div className="py-12 flex justify-center" role="status" aria-label="Loading reviews">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-zinc-900"></div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       {/* Rating Summary */}
-      <div className="bg-white rounded-lg shadow p-6">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Customer Reviews</h3>
+      <div>
+        <h3 className="text-sm font-black uppercase tracking-widest text-zinc-900 border-b-2 border-zinc-900 pb-4 mb-8">Customer Reviews</h3>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-8 sm:gap-12 items-center">
           {/* Average Rating */}
-          <div className="flex items-center gap-4">
-            <div className="text-center">
-              <div className="text-4xl font-bold text-gray-900">{averageRating}</div>
-              <div className="flex items-center justify-center my-2">
-                {renderStars(Math.round(averageRating))}
-              </div>
-              <p className="text-sm text-gray-600">{totalReviews} reviews</p>
-            </div>
+          <div>
+            <div className="text-7xl font-black tracking-tighter leading-none text-zinc-900">{averageRating}</div>
+            <div className="flex items-center mt-4 mb-2">{renderStars(Math.round(averageRating))}</div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+              {totalReviews} {totalReviews === 1 ? 'review' : 'reviews'}
+            </p>
           </div>
 
           {/* Rating Breakdown */}
-          <div className="space-y-2">
+          <div>
             {[5, 4, 3, 2, 1].map((rating) => {
               const count = ratingBreakdown.find((r) => parseInt(r.rating) === rating)?.count || 0;
               const percentage = totalReviews > 0 ? (count / totalReviews) * 100 : 0;
@@ -117,18 +115,18 @@ export default function ReviewList({ productId }) {
                 <button
                   key={rating}
                   onClick={() => handleRatingFilter(rating.toString())}
-                  className={`flex items-center gap-2 w-full hover:bg-gray-50 p-2 rounded ${
+                  className={`flex items-center gap-3 w-full hover:bg-zinc-50 px-2 py-2.5 transition-colors ${
                     filters.rating === rating.toString() ? 'bg-zinc-100' : ''
                   }`}
                 >
-                  <span className="text-sm font-medium text-gray-700 w-12">{rating} star</span>
-                  <div className="flex-1 h-4 bg-gray-200 rounded-full overflow-hidden">
+                  <span className="text-xs font-bold text-zinc-900 w-12 text-left">{rating} star</span>
+                  <div className="flex-1 h-1.5 bg-zinc-100 overflow-hidden">
                     <div
-                      className="h-full bg-yellow-400"
+                      className="h-full bg-cinematic-dark"
                       style={{ width: `${percentage}%` }}
                     ></div>
                   </div>
-                  <span className="text-sm text-gray-600 w-12 text-right">{count}</span>
+                  <span className="text-xs font-bold text-zinc-500 w-8 text-right">{count}</span>
                 </button>
               );
             })}
@@ -136,11 +134,12 @@ export default function ReviewList({ productId }) {
         </div>
 
         {/* Filters and Sort */}
-        <div className="mt-6 flex flex-wrap items-center gap-4">
+        {totalReviews > 0 && <div className="mt-8 flex flex-wrap items-center gap-4">
           <select
+            aria-label="Sort reviews"
             value={filters.sort}
             onChange={(e) => handleSortChange(e.target.value)}
-            className="px-4 py-2 border border-zinc-300 focus:outline-none focus:border-zinc-900 text-sm font-medium"
+            className="py-2 pr-6 bg-transparent border-b-2 border-zinc-200 focus:outline-none focus:border-zinc-900 text-sm font-bold text-zinc-900"
           >
             <option value="recent">Most Recent</option>
             <option value="helpful">Most Helpful</option>
@@ -157,23 +156,23 @@ export default function ReviewList({ productId }) {
               <span className="font-black text-xs">×</span>
             </button>
           )}
-        </div>
+        </div>}
       </div>
 
       {/* Reviews List */}
       {reviews.length === 0 ? (
-        <div className="bg-white rounded-lg shadow p-8 text-center">
-          <p className="text-gray-600">No reviews yet. Be the first to review this product!</p>
-        </div>
+        <p className="border-t border-zinc-200 pt-8 text-zinc-500">
+          {filters.rating ? `No ${filters.rating}-star reviews yet.` : 'No reviews yet. Be the first to review this product.'}
+        </p>
       ) : (
-        <div className="space-y-4">
+        <div className="border-t border-zinc-200">
           {reviews.map((review) => (
-            <div key={review.id} className="bg-white rounded-lg shadow p-6">
+            <div key={review.id} className="py-8 border-b border-zinc-200">
               {/* Review Header */}
-              <div className="flex items-start justify-between mb-3">
+              <div className="flex items-start justify-between gap-4 mb-4">
                 <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-medium text-gray-900">
+                  <div className="flex flex-wrap items-center gap-2 mb-2">
+                    <span className="font-bold text-zinc-900">
                       {review.reviewer_name || 'Guest'}
                     </span>
                     {review.is_verified_purchase && (
@@ -182,21 +181,17 @@ export default function ReviewList({ productId }) {
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2">
-                    <div className="flex">{renderStars(review.rating)}</div>
-                    {review.title && (
-                      <span className="font-medium text-gray-900">{review.title}</span>
-                    )}
-                  </div>
+                  <div className="flex">{renderStars(review.rating)}</div>
                 </div>
-                <span className="text-sm text-gray-500">
-                  {new Date(review.created_at).toLocaleDateString()}
+                <span className="shrink-0 text-xs font-medium text-zinc-500">
+                  {formatDate(review.created_at)}
                 </span>
               </div>
 
               {/* Review Content */}
+              {review.title && <p className="text-lg font-black tracking-tight text-zinc-900 mb-1">{review.title}</p>}
               {review.comment && (
-                <p className="text-gray-700 mb-3">{review.comment}</p>
+                <p className="text-zinc-600 leading-relaxed mb-4">{review.comment}</p>
               )}
 
               {/* Review Images */}
@@ -207,7 +202,7 @@ export default function ReviewList({ productId }) {
                       key={index}
                       src={image}
                       alt={`Review ${index + 1}`}
-                      className="w-24 h-24 object-cover rounded"
+                      className="w-24 h-24 object-cover"
                     />
                   ))}
                 </div>
@@ -215,14 +210,14 @@ export default function ReviewList({ productId }) {
 
               {/* Seller Response */}
               {review.seller_response && (
-                <div className="mt-4 ml-6 p-4 bg-gray-50 rounded-lg border-l-4 border-green-500">
+                <div className="mt-4 ml-4 sm:ml-6 p-5 bg-zinc-50 border-l-2 border-zinc-900">
                   <div className="flex items-center gap-2 mb-2">
-                    <span className="font-medium text-gray-900">Seller Response</span>
-                    <span className="text-sm text-gray-500">
-                      {new Date(review.seller_response_at).toLocaleDateString()}
+                    <span className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Reply from the shop</span>
+                    <span className="text-xs font-medium text-zinc-500">
+                      {formatDate(review.seller_response_at)}
                     </span>
                   </div>
-                  <p className="text-gray-700">{review.seller_response}</p>
+                  <p className="text-zinc-600 leading-relaxed">{review.seller_response}</p>
                 </div>
               )}
 
@@ -230,14 +225,14 @@ export default function ReviewList({ productId }) {
               <div className="mt-4 flex items-center gap-4">
                 <button
                   onClick={() => handleMarkHelpful(review.id)}
-                  className={`flex items-center gap-1 text-sm ${
+                  className={`flex items-center gap-1.5 text-xs font-bold transition-colors ${
                     review.marked_helpful_by_user
-                      ? 'text-green-600 font-medium'
-                      : 'text-gray-600 hover:text-green-600'
+                      ? 'text-cinematic-dark'
+                      : 'text-zinc-500 enabled:hover:text-zinc-900'
                   }`}
                   disabled={!customer}
                 >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -255,21 +250,21 @@ export default function ReviewList({ productId }) {
 
       {/* Pagination */}
       {pagination.totalPages > 1 && (
-        <div className="flex justify-center gap-2 mt-6">
+        <div className="flex justify-between items-center gap-2">
           <button
             onClick={() => setPagination({ ...pagination, page: pagination.page - 1 })}
             disabled={pagination.page === 1}
-            className="px-4 py-2 border border-gray-300 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
+            className="px-6 py-3 border-2 border-zinc-900 text-[10px] font-black uppercase tracking-widest transition-colors enabled:hover:bg-zinc-900 enabled:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed"
           >
             Previous
           </button>
-          <span className="px-4 py-2">
+          <span className="text-xs font-bold text-zinc-500">
             Page {pagination.page} of {pagination.totalPages}
           </span>
           <button
             onClick={() => setPagination({ ...pagination, page: pagination.page + 1 })}
             disabled={pagination.page === pagination.totalPages}
-            className="px-4 py-2 border border-gray-300 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
+            className="px-6 py-3 border-2 border-zinc-900 text-[10px] font-black uppercase tracking-widest transition-colors enabled:hover:bg-zinc-900 enabled:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed"
           >
             Next
           </button>

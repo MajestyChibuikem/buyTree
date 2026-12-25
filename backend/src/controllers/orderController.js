@@ -196,7 +196,7 @@ const getSellerOrders = async (req, res) => {
     const result = await db.query(
       `SELECT
         o.id, o.order_number, o.total_amount, o.platform_fee, o.seller_amount, o.status, o.payment_status,
-        o.delivery_name, o.delivery_phone, o.delivery_address, o.notes,
+        o.payout_status, o.delivery_name, o.delivery_phone, o.delivery_address, o.notes,
         o.estimated_delivery_date, o.created_at,
         COALESCE(u.first_name, o.delivery_name) AS first_name,
         COALESCE(u.last_name, '') AS last_name,

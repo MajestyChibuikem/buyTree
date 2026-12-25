@@ -65,6 +65,7 @@ function sellerOrderRow(order) {
     seller_amount: order.seller_amount,
     status: order.status,
     payment_status: order.payment_status,
+    payout_status: 'automatic',
     delivery_name: order.delivery_name,
     delivery_phone: order.delivery_phone,
     delivery_address: order.delivery_address,

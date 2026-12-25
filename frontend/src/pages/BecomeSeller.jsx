@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import CinematicAuthLayout from '../layouts/CinematicAuthLayout';
 import { sellerService } from '../services/api';
 import { portalHome, STORE_SETUP_PATH } from '../utils/portalHome';
 
@@ -15,6 +16,11 @@ const CATEGORIES = [
   'Home & Living',
   'Art & Crafts',
 ];
+
+const label = 'block text-sm font-medium text-zinc-300 mb-1.5';
+const hint = 'mt-2 text-xs text-zinc-500';
+const input =
+  'w-full px-4 py-3 bg-zinc-900 border border-zinc-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-cinematic-light focus:border-transparent text-white placeholder-zinc-600 transition-all';
 
 export default function BecomeSeller() {
   const navigate = useNavigate();
@@ -121,160 +127,128 @@ export default function BecomeSeller() {
   if (home !== STORE_SETUP_PATH && !accountName) return <Navigate to={home} replace />;
 
   return (
-    <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-3xl mx-auto">
-        <div className="bg-white shadow rounded-lg p-8">
-          <div className="mb-8">
-            <div className="flex items-start justify-between gap-4">
-              <h2 className="text-3xl font-extrabold text-gray-900">Set up your store</h2>
-              <button
-                type="button"
-                onClick={logout}
-                className="shrink-0 py-2 text-sm font-medium text-gray-600 hover:text-gray-900"
-              >
-                Log out
-              </button>
-            </div>
-            <p className="mt-2 text-sm text-gray-600">
-              One last step. Your dashboard opens as soon as your store is created.
+    <CinematicAuthLayout
+      title="Open your doors."
+      subtitle="One last step. Your dashboard opens as soon as your store is created."
+      imageSrc="https://images.unsplash.com/photo-1556740738-b6a63e27c4df?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80"
+    >
+      <div className="mb-10">
+        <div className="flex items-start justify-between gap-4">
+          <h2 className="text-4xl font-bold text-white">Set up your store</h2>
+          <button type="button" onClick={logout} className="shrink-0 py-2 text-sm text-zinc-400 hover:text-white transition-colors">
+            Log out
+          </button>
+        </div>
+        <p className="mt-3 text-zinc-400 lg:hidden">Your dashboard opens as soon as your store is created.</p>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-8">
+        <div>
+          <label htmlFor="shopName" className={label}>Shop name</label>
+          <input
+            id="shopName"
+            name="shopName"
+            type="text"
+            required
+            className={input}
+            placeholder="e.g. Ada Styles"
+            value={formData.shopName}
+            onChange={handleChange}
+          />
+          <p className={hint}>This is the name your customers see.</p>
+        </div>
+
+        <fieldset>
+          <legend className={label}>What do you sell?</legend>
+          <div className="grid grid-cols-2 gap-3">
+            {CATEGORIES.map((category) => {
+              const selected = formData.categories.includes(category);
+              return (
+                <button
+                  key={category}
+                  type="button"
+                  aria-pressed={selected}
+                  disabled={!selected && formData.categories.length >= 3}
+                  onClick={() => handleCategoryToggle(category)}
+                  className={`px-3 py-3 text-sm font-medium rounded-lg border transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                    selected
+                      ? 'border-cinematic-light bg-cinematic-light/10 text-cinematic-light'
+                      : 'border-zinc-800 bg-zinc-900 text-zinc-300 enabled:hover:border-zinc-600'
+                  }`}
+                >
+                  {category}
+                </button>
+              );
+            })}
+          </div>
+          <p className={hint}>Choose up to 3. {formData.categories.length} selected.</p>
+        </fieldset>
+
+        <div className="pt-8 border-t border-zinc-800 space-y-6">
+          <div>
+            <h3 className="text-xl font-bold text-white">Where should we pay you?</h3>
+            <p className="mt-2 text-sm leading-relaxed text-zinc-400">
+              You keep 95% of every sale. Paystack sends it straight to this account, normally the next working day.
+              BuyTree's 5% covers Paystack's charges.
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Shop Name */}
-            <div>
-              <label htmlFor="shopName" className="block text-sm font-medium text-gray-700">
-                Shop Name
-              </label>
-              <input
-                id="shopName"
-                name="shopName"
-                type="text"
-                required
-                className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm"
-                placeholder="e.g., Campus Fashionista"
-                value={formData.shopName}
-                onChange={handleChange}
-              />
-              <p className="mt-1 text-xs text-gray-500">
-                This will be your shop's display name
-              </p>
-            </div>
+          <div>
+            <label htmlFor="bankCode" className={label}>Bank</label>
+            <select
+              id="bankCode"
+              name="bankCode"
+              required
+              className={input}
+              value={formData.bankCode}
+              onChange={handleChange}
+              disabled={loadingBanks}
+            >
+              <option value="">{loadingBanks ? 'Loading banks...' : 'Select your bank'}</option>
+              {banks.map((bank) => (
+                <option key={bank.code} value={bank.code}>{bank.name}</option>
+              ))}
+            </select>
+          </div>
 
-            {/* Categories */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Product Categories (Select 1-3)
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                {CATEGORIES.map((category) => (
-                  <button
-                    key={category}
-                    type="button"
-                    onClick={() => handleCategoryToggle(category)}
-                    className={`px-4 py-3 text-sm font-medium rounded-md border-2 transition-colors ${
-                      formData.categories.includes(category)
-                        ? 'border-green-500 bg-green-50 text-green-700'
-                        : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'
-                    }`}
-                  >
-                    {category}
-                  </button>
-                ))}
-              </div>
-              <p className="mt-2 text-xs text-gray-500">
-                Selected: {formData.categories.length}/3 categories
-              </p>
-            </div>
-
-            {/* Bank Selection */}
-            <div>
-              <label htmlFor="bankCode" className="block text-sm font-medium text-gray-700">
-                Bank
-              </label>
-              <select
-                id="bankCode"
-                name="bankCode"
-                required
-                className="mt-1 block w-full px-3 py-2 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm"
-                value={formData.bankCode}
-                onChange={handleChange}
-                disabled={loadingBanks}
-              >
-                <option value="">
-                  {loadingBanks ? 'Loading banks...' : 'Select your bank'}
-                </option>
-                {banks.map((bank) => (
-                  <option key={bank.code} value={bank.code}>
-                    {bank.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Account Number */}
-            <div>
-              <label htmlFor="accountNumber" className="block text-sm font-medium text-gray-700">
-                Account Number
-              </label>
-              <input
-                id="accountNumber"
-                name="accountNumber"
-                type="text"
-                required
-                maxLength="10"
-                className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm"
-                placeholder="0123456789"
-                value={formData.accountNumber}
-                onChange={handleChange}
-              />
-              <p className="mt-1 text-xs text-gray-500">
-                Your account will be verified with Paystack
-              </p>
-            </div>
-
-            {/* Info Box */}
-            <div className="bg-blue-50 border border-blue-200 rounded-md p-4">
-              <h4 className="text-sm font-semibold text-blue-900 mb-2">
-                How payments work:
-              </h4>
-              <ul className="text-xs text-blue-800 space-y-1">
-                <li>• You keep 95% of each sale</li>
-                <li>• BuyTree takes a 5% platform fee, which includes Paystack's charges</li>
-                <li>• Paystack sends your share straight to this bank account, normally the next working day</li>
-              </ul>
-            </div>
-
-            {/* Next to the button, where the seller is looking when they press it */}
-            {accountName && (
-              <div role="status" className="rounded-md bg-green-50 p-4">
-                <div className="text-sm text-green-800">
-                  <p className="font-semibold">Success! Account verified for:</p>
-                  <p className="mt-1">{accountName}</p>
-                  <p className="mt-2">Redirecting to your seller dashboard...</p>
-                </div>
-              </div>
-            )}
-
-            {error && (
-              <div role="alert" className="rounded-md bg-red-50 p-4">
-                <div className="text-sm text-red-800">{error}</div>
-              </div>
-            )}
-
-            {/* Submit Button */}
-            <div>
-              <button
-                type="submit"
-                disabled={loading || loadingBanks || accountName}
-                className="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:bg-gray-400 disabled:cursor-not-allowed"
-              >
-                {loading ? 'Verifying account...' : 'Create Store'}
-              </button>
-            </div>
-          </form>
+          <div>
+            <label htmlFor="accountNumber" className={label}>Account number</label>
+            <input
+              id="accountNumber"
+              name="accountNumber"
+              type="text"
+              inputMode="numeric"
+              required
+              maxLength="10"
+              className={input}
+              placeholder="0123456789"
+              value={formData.accountNumber}
+              onChange={handleChange}
+            />
+            <p className={hint}>We check this with Paystack before your store opens.</p>
+          </div>
         </div>
-      </div>
-    </div>
+
+        {/* Next to the button, where the seller is looking when they press it */}
+        {accountName && (
+          <div role="status" className="rounded-lg border border-cinematic-light/40 bg-cinematic-light/10 p-4 text-sm text-cinematic-light">
+            <p>Your store is open. Payments will go to:</p>
+            <p className="mt-1 text-lg font-bold text-white">{accountName}</p>
+          </div>
+        )}
+
+        {error && (
+          <div role="alert" className="rounded-lg border border-red-500/50 bg-red-500/10 p-4 text-sm text-red-400">{error}</div>
+        )}
+
+        <button
+          type="submit"
+          disabled={loading || loadingBanks || accountName}
+          className="w-full py-3.5 px-4 bg-cinematic-light hover:bg-cinematic-light/90 text-zinc-950 font-bold rounded-lg transition-all focus:outline-none focus:ring-2 focus:ring-cinematic-light focus:ring-offset-2 focus:ring-offset-zinc-950 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {accountName ? 'Opening your dashboard...' : loading ? 'Checking your account...' : 'Create store'}
+        </button>
+      </form>
+    </CinematicAuthLayout>
   );
 }

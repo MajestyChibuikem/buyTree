@@ -18,7 +18,23 @@ function useIsDesktop() {
   return isDesktop;
 }
 
-export default function CinematicDashboardLayout({ children }) {
+const NAV = {
+  seller: [
+    { id: 'dashboard', label: 'Overview', path: '/seller/dashboard', icon: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6' },
+    { id: 'products', label: 'Products', path: '/seller/products', icon: 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4' },
+    { id: 'orders', label: 'Orders', path: '/seller/orders', icon: 'M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z' },
+    { id: 'analytics', label: 'Analytics', path: '/seller/analytics', icon: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z' },
+  ],
+  admin: [
+    { id: 'dashboard', label: 'Overview', path: '/admin/dashboard', icon: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6' },
+    { id: 'sellers', label: 'Sellers', path: '/admin/sellers', icon: 'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4' },
+    { id: 'orders', label: 'Orders', path: '/admin/orders', icon: 'M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z' },
+    { id: 'analytics', label: 'Analytics', path: '/admin/analytics', icon: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z' },
+  ],
+};
+
+/** The frame around every signed-in page. area: 'seller' or 'admin'. */
+export default function CinematicDashboardLayout({ children, area = 'seller' }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout, refreshUser } = useAuth();
@@ -37,20 +53,16 @@ export default function CinematicDashboardLayout({ children }) {
 
   // Automatically refresh user if logged in but seller details are missing
   useEffect(() => {
-    if (user && !user?.seller?.shop_slug && refreshUser) {
+    if (area === 'seller' && user && !user?.seller?.shop_slug && refreshUser) {
       refreshUser();
     }
-  }, [user, refreshUser]);
+  }, [area, user, refreshUser]);
 
   // Lenis for buttery smooth scrolling across the dashboard
   useSmoothScroll(1.2);
 
-  const navItems = [
-    { id: 'dashboard', label: 'Overview', path: '/seller/dashboard', icon: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6' },
-    { id: 'products', label: 'Products', path: '/seller/products', icon: 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4' },
-    { id: 'orders', label: 'Orders', path: '/seller/orders', icon: 'M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z' },
-    { id: 'analytics', label: 'Analytics', path: '/seller/analytics', icon: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z' },
-  ];
+  const navItems = NAV[area];
+  const storefront = area === 'seller' && user?.seller?.shop_slug ? `/shop/${user.seller.shop_slug}` : null;
 
   return (
     <div className="min-h-screen bg-[#fafafa] text-zinc-900 font-cinematic selection:bg-cinematic-dark/20">
@@ -73,9 +85,9 @@ export default function CinematicDashboardLayout({ children }) {
           <span className="font-black text-lg tracking-tight text-cinematic-dark">
             {navItems.find((item) => location.pathname.includes(item.path))?.label || 'BuyTree'}
           </span>
-          {user?.seller?.shop_slug ? (
+          {storefront ? (
             <a
-              href={`/shop/${user.seller.shop_slug}`}
+              href={storefront}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="View storefront"
@@ -130,7 +142,7 @@ export default function CinematicDashboardLayout({ children }) {
               animate={{ opacity: 1 }} 
               className="ml-4 font-black text-xl tracking-tight text-cinematic-dark whitespace-nowrap"
             >
-              BuyTree
+              {area === 'admin' ? 'BuyTree Admin' : 'BuyTree'}
             </Motion.span>
           )}
         </div>
@@ -169,10 +181,10 @@ export default function CinematicDashboardLayout({ children }) {
         </nav>
 
         {/* View Storefront */}
-        {user?.seller?.shop_slug && (
+        {storefront && (
           <div className="px-4 py-4 border-t border-zinc-100">
             <a
-              href={`/shop/${user.seller.shop_slug}`}
+              href={storefront}
               target="_blank"
               rel="noopener noreferrer"
               className={`w-full flex items-center justify-center gap-3 p-3 rounded-xl bg-zinc-900 text-white hover:bg-cinematic-dark font-bold transition-colors shadow-sm group`}
