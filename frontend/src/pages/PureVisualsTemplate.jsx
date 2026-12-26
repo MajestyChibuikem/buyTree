@@ -56,6 +56,8 @@ export default function PureVisualsTemplate() {
   const taglineOpacity = useTransform(heroProgress, [0, 0.35, 0.55, 1], [1, 1, 0, 0]);
   const taglineLeftX = useTransform(heroProgress, [0, 1], ['0px', '0px']);
   const taglineRightX = useTransform(heroProgress, [0, 1], ['0px', '0px']);
+  // Once faded out, the first screen's buttons can't be clicked or tabbed to
+  const heroCtaVisibility = useTransform(taglineOpacity, (opacity) => (opacity > 0.05 ? 'visible' : 'hidden'));
 
   // Section 2: sticky text + images translating upward.
   const whoRef = useRef(null);
@@ -102,7 +104,7 @@ export default function PureVisualsTemplate() {
       {/* Sticky-ish liquid nav */}
       <header className="fixed top-0 left-0 right-0 z-50">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="relative flex items-center justify-between rounded-2xl border border-white/10 bg-white/10 px-5 py-3 backdrop-blur-xl">
+            <div className="relative flex items-center justify-between rounded-2xl border border-white/10 bg-white/70 px-5 py-3 backdrop-blur-xl">
             <div className="absolute inset-0 -z-10 rounded-2xl purevisuals-liquid-bg" />
             <div className="relative flex items-center gap-3">
               <span className="text-sm font-medium tracking-wide text-black/90">
@@ -121,14 +123,15 @@ export default function PureVisualsTemplate() {
               <button
                 type="button"
                 onClick={() => scrollToRef(contactRef)}
-                className="text-sm font-medium text-black/80 hover:text-black"
+                className="hidden sm:block text-sm font-medium text-black/80 hover:text-black"
               >
                 Contact
               </button>
               <button
                 type="button"
                 onClick={() => navigate('/demo')}
-                className="text-sm font-medium text-black/80 hover:text-black"
+                className="rounded-full px-5 py-2.5 text-sm font-semibold text-white whitespace-nowrap transition-opacity hover:opacity-90"
+                style={{ backgroundColor: '#056363' }}
               >
                 Try the demo
               </button>
@@ -141,7 +144,7 @@ export default function PureVisualsTemplate() {
       <div className="fixed inset-0 z-0 overflow-hidden bg-[#e4e4e7]">
         {/* Background split panels */}
         <Motion.div
-          className="absolute inset-0 flex z-20"
+          className="pointer-events-none absolute inset-0 flex z-20"
           style={{ opacity: splitOpacity }}
           aria-hidden="true"
         >
@@ -168,46 +171,71 @@ export default function PureVisualsTemplate() {
         </Motion.div>
 
         {/* Title overlay (truly centered in viewport) */}
-        <div className="absolute inset-0 z-10 flex flex-col items-center px-6">
+        <div className="absolute inset-0 z-10 flex flex-col items-center px-6 [--brand-size:min(9.8vw,160px,17svh)]">
           {/* Brand text — centered, then moves up + scales on scroll */}
           <Motion.div
             className="absolute top-1/2 left-1/2 text-center"
             style={{ y: brandY, scale: brandScale, x: '-50%', translateY: '-50%', transformOrigin: 'center center', willChange: 'transform' }}
           >
-            {/* Sized from the screen so the whole word fits while it is scaled up 1.8 times */}
+            {/* Sized from the screen so the word, scaled up 1.8 times, leaves room for what's below */}
             <Motion.div
-              className="text-[min(9.8vw,160px)] font-extrabold tracking-widest leading-none"
+              className="text-[length:var(--brand-size)] font-extrabold tracking-widest leading-none"
               style={{ color: '#056363', opacity: brandColorOpacity }}
             >
               {brand}
             </Motion.div>
           </Motion.div>
 
-          {/* Tagline — appears after BUYTREE moves up */}
-          <div className="absolute top-[68%] left-0 right-0 -translate-y-1/2 px-8">
-            <div className="mx-auto flex max-w-5xl items-center justify-between gap-6">
+          {/* Tagline, what BuyTree does, and where to start. Fades as the images arrive. */}
+          <Motion.div
+            className="absolute inset-x-0 bottom-0 top-[max(56%,calc(50%+0.62*var(--brand-size)))] flex flex-col items-center gap-6 px-6 sm:px-8 pb-6 [@media(max-height:480px)]:gap-4 [@media(max-height:480px)]:pt-4"
+            style={{ opacity: taglineOpacity, visibility: heroCtaVisibility }}
+          >
+            <div className="flex w-full max-w-5xl items-center justify-between gap-6 [@media(max-height:480px)]:hidden">
               <Motion.div
-                className="text-[28px] font-light italic leading-tight text-black sm:text-[36px]"
-                style={{ opacity: taglineOpacity, x: taglineLeftX }}
+                className="text-[22px] font-light italic leading-tight text-black sm:text-[36px]"
+                style={{ x: taglineLeftX }}
               >
                 Grow Your Brand<br />With A
               </Motion.div>
               <Motion.div
-                className="text-right text-[28px] font-light italic leading-tight text-black sm:text-[36px]"
-                style={{ opacity: taglineOpacity, x: taglineRightX }}
+                className="text-right text-[22px] font-light italic leading-tight text-black sm:text-[36px]"
+                style={{ x: taglineRightX }}
               >
                 Store Built<br />For You
               </Motion.div>
             </div>
-          </div>
+            <p className="max-w-3xl text-center text-[17px] leading-snug text-black/80 sm:text-[20px]">
+              Your own online store. Customers order and pay, and the money goes to your bank.
+            </p>
+            <div className="flex w-full items-center justify-center gap-3 sm:gap-5">
+              <button
+                type="button"
+                onClick={() => navigate('/demo')}
+                className="rounded-full border-2 px-5 py-3.5 text-[16px] font-semibold text-white whitespace-nowrap transition-opacity hover:opacity-90 sm:px-10 sm:py-4 sm:text-[18px]"
+                style={{ backgroundColor: '#056363', borderColor: '#056363' }}
+              >
+                Try the demo
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/waitlist')}
+                className="rounded-full border-2 px-5 py-3.5 text-[16px] font-semibold whitespace-nowrap transition-colors hover:bg-black/5 sm:px-10 sm:py-4 sm:text-[18px]"
+                style={{ borderColor: '#056363', color: '#056363' }}
+              >
+                Join the waitlist
+              </button>
+            </div>
+          </Motion.div>
 
           {/* Scrolling brand logos — fades at edges, infinite seamless loop */}
           
         </div>
       </div>
 
-      {/* Invisible spacer — gives scroll room for hero animations */}
-      <div ref={heroRef} className="relative z-0 h-[285vh]" />
+      {/* Invisible spacer — gives scroll room for hero animations. It lies over the
+          hero, so it must let taps through to the buttons there. */}
+      <div ref={heroRef} className="pointer-events-none relative z-0 h-[285vh]" />
 
       {/* Section 2 (sticky text, moving images) */}
       <section
@@ -389,24 +417,24 @@ export default function PureVisualsTemplate() {
               Your turn.
             </div>
             <p className="mt-6 text-[20px] font-light text-white/50">
-              Launch your store in under 5 minutes. No code. No fees to start.
+              Run a demo shop right now, or join the waitlist and we'll email you when it's your turn.
             </p>
             <div className="mt-12 flex flex-wrap items-center justify-center gap-5">
               <button
                 type="button"
-                onClick={() => navigate('/waitlist')}
-                className="rounded-full px-10 py-4 text-[18px] font-semibold text-white transition-opacity hover:opacity-90"
-                style={{ backgroundColor: '#65E4CF' }}
+                onClick={() => navigate('/demo')}
+                className="rounded-full border-2 px-10 py-4 text-[18px] font-semibold text-black transition-opacity hover:opacity-90"
+                style={{ backgroundColor: '#65E4CF', borderColor: '#65E4CF' }}
               >
-                Launch Your Store
+                Try the demo
               </button>
               <button
                 type="button"
-                onClick={() => navigate('/demo')}
+                onClick={() => navigate('/waitlist')}
                 className="rounded-full border-2 px-10 py-4 text-[18px] font-semibold transition-colors hover:bg-white/5"
                 style={{ borderColor: '#65E4CF', color: '#65E4CF' }}
               >
-                See How It Works
+                Join the waitlist
               </button>
             </div>
           </Motion.div>
