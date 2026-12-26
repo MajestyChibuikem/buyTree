@@ -143,7 +143,8 @@ const getOrderDetails = async (req, res) => {
       });
     }
 
-    const order = orderResult.rows[0];
+    // What the seller earns and BuyTree's cut are not the buyer's business
+    const { platform_fee, seller_amount, payout_status, payout_date, ...order } = orderResult.rows[0];
 
     // Get order items with review check
     const itemsResult = await db.query(
@@ -767,7 +768,7 @@ const getOrderByTrackingToken = async (req, res) => {
     // Fetch order details
     const orderResult = await db.query(
       `SELECT
-        o.id, o.order_number, o.total_amount, o.platform_fee, o.seller_amount,
+        o.id, o.order_number, o.total_amount,
         o.status, o.payment_status, o.delivery_name, o.delivery_phone, o.delivery_address,
         o.estimated_delivery_date, o.notes, o.delivered_at, o.created_at, o.buyer_email,
         o.tracking_token, (o.buyer_id IS NOT NULL) AS saved_to_account,

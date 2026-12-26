@@ -206,9 +206,6 @@ export default function Cart() {
                     <span className="text-sm font-black uppercase tracking-widest text-zinc-900">Total</span>
                     <span className="text-4xl font-black text-zinc-900">{formatPrice(total)}</span>
                   </div>
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-400 mt-2 text-right">
-                    *5% platform fee included
-                  </p>
                 </div>
 
                 {!meetsMinimum && (

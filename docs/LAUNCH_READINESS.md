@@ -111,7 +111,7 @@ Checked by reading every page and opening each one in a browser at desktop width
 - **Seller signup failed on a database built from migrations.** 005 renamed `bank_account_number` to `account_number_old` but kept it `NOT NULL`, and 006's fix targeted the old name. Fixed by 023, which is safe to run on the live database.
 - **One payment could only ever create one order** (`orders.paystack_reference` is `UNIQUE`), so a cart with two sellers would have failed after payment. Checkout now takes one shop per payment, which matches the per-shop storefronts.
 - **The order status trigger from 010b writes its own history row**, so each status change is recorded twice (once by the trigger with no user, once by the app). Harmless, but the order timeline should be de-duplicated when it's redesigned.
-- **Checkout shows buyers a "Platform fee (5%)" line** that isn't added to their total, since the fee comes out of the seller's share. The wording needs fixing.
+- **Checkout showed buyers a "Platform fee (5%)" line** that wasn't added to their total, since the fee comes out of the seller's share. Fixed: buyers no longer see the fee in the cart, at checkout or on the receipt, and the server doesn't send it to them.
 
 ## Phase 0 status
 
