@@ -79,15 +79,15 @@ It is **not** a general assistant — it is scoped strictly to BuyTree context v
 Buyer types message
   → POST /api/ai/chat
   → aiController.chat()
-  → aiService.chat(messages, userId)
-    → fetch recent orders for user (inject as context)
+  → aiService.chat(messages, userId, shop)
+    → fetch the buyer's recent orders at this shop (inject as context)
     → call Claude with system prompt + order context + conversation history
   → return { reply: string }
 ```
 
 **Conversation history** is managed on the frontend (React state) — the full message array is sent with each request. No server-side session storage needed.
 
-**Order context injection**: When a buyer sends a message, the backend fetches their last 5 orders and injects them as a structured context block into the system prompt. This lets the bot answer "where is my order?" without the user needing to provide an order number.
+**Order context injection**: When a buyer sends a message, the backend fetches their last 5 orders at that shop (never another shop's) and injects them as a structured context block into the system prompt. This lets the bot answer "where is my order?" without the user needing to provide an order number.
 
 ### Frontend
 
@@ -117,7 +117,7 @@ The system prompt tells Claude:
 - It should answer only BuyTree-related questions
 - Currency is Naira (₦)
 - Minimum order is ₦4,000
-- Delivery statuses: Paid → Ready for Pickup → In Transit → Delivered
+- Order statuses: pending → processing → ready_for_pickup → in_transit → delivered, or cancelled
 - For unresolvable issues, direct buyer to file a dispute via their order detail page
 
 ---

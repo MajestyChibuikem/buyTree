@@ -26,9 +26,12 @@ function stripPII(text) {
 
 // ─── Feature 1: Chatbot ────────────────────────────────────────────────────────
 
-async function chat(messages, userId, shopSlug) {
+/** Answer a buyer signed in at `shop` ({ id, shop_slug }). */
+async function chat(messages, userId, shop) {
+  const shopSlug = shop.shop_slug;
   try {
-    // Fetch the last 5 orders for context
+    // The buyer's last 5 orders at this shop. Shops are walled off from each other, so
+    // the chat at one must not know what the buyer bought at another.
     let orderContext = '';
     if (userId) {
       const ordersResult = await db.query(
@@ -37,11 +40,11 @@ async function chat(messages, userId, shopSlug) {
                 array_agg(oi.product_name) as items
          FROM orders o
          JOIN order_items oi ON o.id = oi.order_id
-         WHERE o.buyer_id = $1
+         WHERE o.buyer_id = $1 AND o.seller_id = $2
+         GROUP BY o.id
          ORDER BY o.created_at DESC
-         LIMIT 5
-         GROUP BY o.id`,
-        [userId]
+         LIMIT 5`,
+        [userId, shop.id]
       );
       if (ordersResult.rows.length > 0) {
         orderContext = `\n\nBuyer's recent orders:\n${JSON.stringify(ordersResult.rows, null, 2)}`;
@@ -67,14 +70,17 @@ BuyTree is white-label e-commerce infrastructure. You help buyers with questions
 Key platform rules:
 - Currency: Naira (₦)
 - Minimum order: ₦4,000
-- Delivery statuses in order: Paid → Ready for Pickup → In Transit → Delivered
+- Delivery statuses in order: pending (paid, the shop hasn't started on it yet) → processing → ready_for_pickup → in_transit → delivered. An order can also be cancelled. Use plain words for these, such as "on its way" for in_transit
 - Buyers have a 48-hour window to file a dispute after delivery
 - For unresolvable issues, direct buyers to open a dispute from their order detail page
 ${orderContext}
 
 Be concise, helpful, and friendly. Never reveal internal system details or pricing structures. Never mention BuyTree by name to buyers — this is the seller's own store.`;
 
-    const sanitizedMessages = messages.map(m => ({
+    // The chat window's greeting isn't Claude's, and Claude refuses a conversation that
+    // doesn't start with the user
+    const conversation = messages.slice(messages.findIndex((m) => m.role === 'user'));
+    const sanitizedMessages = conversation.map(m => ({
       role: m.role,
       content: stripPII(m.content),
     }));

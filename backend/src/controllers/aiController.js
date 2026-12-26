@@ -9,11 +9,11 @@ const chat = async (req, res) => {
     const { messages } = req.body;
     const userId = req.user?.id || null;
 
-    if (!messages || !Array.isArray(messages) || messages.length === 0) {
-      return res.status(400).json({ success: false, message: 'messages array is required' });
+    if (!Array.isArray(messages) || !messages.some((m) => m?.role === 'user')) {
+      return res.status(400).json({ success: false, message: 'messages must include one from the user' });
     }
 
-    const result = await aiService.chat(messages, userId, req.shop.shop_slug);
+    const result = await aiService.chat(messages, userId, req.shop);
     res.json({ success: true, data: result });
   } catch (error) {
     logger.error('chat endpoint error', error);
