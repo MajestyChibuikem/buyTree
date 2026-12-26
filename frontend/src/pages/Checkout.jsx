@@ -122,7 +122,6 @@ export default function Checkout() {
   };
 
   const shopName = currentShop?.shop_name || cartItems[0]?.shop_name;
-  const platformFee = total * 0.05;
 
   return (
     <div className="min-h-screen bg-white font-cinematic text-zinc-900 flex flex-col" style={brandStyle(currentShop)}>
@@ -297,10 +296,6 @@ export default function Checkout() {
                 <div className="flex justify-between text-xs font-bold uppercase tracking-widest text-zinc-500">
                   <span>Subtotal</span>
                   <span className="text-zinc-900">{formatPrice(total)}</span>
-                </div>
-                <div className="flex justify-between text-xs font-bold uppercase tracking-widest text-zinc-500">
-                  <span>Platform Fee (5%)</span>
-                  <span className="text-zinc-900">{formatPrice(platformFee)}</span>
                 </div>
               </div>
 
